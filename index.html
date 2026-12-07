@@ -1,0 +1,3954 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Modular Cube Meal Picker — 15-Jar Freezer & Recipe System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
+          },
+          colors: {
+            obsidian: '#06090f',
+            charcoal: '#0c121c',
+            elevated: '#111a28',
+            neoncyan: '#22d3ee'
+          },
+          boxShadow: {
+            cyanGlow: '0 0 18px rgba(34, 211, 238, 0.22), inset 0 0 12px rgba(34, 211, 238, 0.08)',
+            cyanSubtle: '0 0 12px rgba(34, 211, 238, 0.12)'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Explicit dark-mode neon cyan tokens so styling never falls back to plain B&W */
+    :root {
+      color-scheme: dark;
+      --bg-obsidian: #06090f;
+      --bg-charcoal: #0c121c;
+      --bg-elevated: #111a28;
+      --cyan-bright: #22d3ee;
+      --cyan-soft: rgba(34, 211, 238, 0.35);
+      --cyan-glow: rgba(34, 211, 238, 0.2);
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+
+    html, body {
+      background-color: var(--bg-obsidian) !important;
+      color: var(--text-main) !important;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    .neon-panel {
+      background: linear-gradient(165deg, rgba(17, 26, 40, 0.96) 0%, rgba(10, 16, 26, 0.98) 100%);
+      border: 1px solid rgba(34, 211, 238, 0.34);
+      box-shadow: 0 0 20px rgba(34, 211, 238, 0.11), inset 0 1px 0 rgba(34, 211, 238, 0.14);
+    }
+
+    .neon-card {
+      background: linear-gradient(180deg, rgba(15, 23, 36, 0.96) 0%, rgba(9, 14, 23, 0.98) 100%);
+      border: 1px solid rgba(34, 211, 238, 0.28);
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.08);
+      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .neon-card:hover {
+      border-color: rgba(34, 211, 238, 0.68);
+      box-shadow: 0 0 22px rgba(34, 211, 238, 0.2);
+      transform: translateY(-1px);
+    }
+
+    .neon-card-selected {
+      border-color: #22d3ee !important;
+      background: linear-gradient(180deg, rgba(16, 36, 49, 0.98) 0%, rgba(10, 20, 31, 0.99) 100%) !important;
+      box-shadow: 0 0 24px rgba(34, 211, 238, 0.28), inset 0 0 14px rgba(34, 211, 238, 0.12) !important;
+    }
+
+    .cyan-pill-active {
+      background: linear-gradient(135deg, rgba(34, 211, 238, 0.26) 0%, rgba(8, 145, 178, 0.24) 100%) !important;
+      color: #cffafe !important;
+      border-color: #22d3ee !important;
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.3) !important;
+    }
+
+    .cyan-pill-idle {
+      background-color: #0d1522;
+      color: #cbd5e1;
+      border-color: rgba(34, 211, 238, 0.22);
+    }
+
+    .cyan-pill-idle:hover {
+      color: #ecfeff;
+      border-color: rgba(34, 211, 238, 0.55);
+      background-color: #132033;
+    }
+
+    .tally-box {
+      background: rgba(6, 11, 19, 0.92);
+      border: 1px solid rgba(34, 211, 238, 0.28);
+      box-shadow: inset 0 0 10px rgba(34, 211, 238, 0.06);
+    }
+
+    .jar-bar-fill {
+      background: linear-gradient(90deg, #06b6d4 0%, #22d3ee 100%);
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.45);
+    }
+
+    /* Custom scrollbar for dark neon theme */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #06090f;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(34, 211, 238, 0.3);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(34, 211, 238, 0.55);
+    }
+  </style>
+</head>
+<body class="bg-obsidian text-slate-100 antialiased selection:bg-cyan-400/30 selection:text-cyan-100">
+  <div class="max-w-7xl mx-auto px-3 sm:px-6 py-5 sm:py-7 space-y-5">
+    <!-- Top Header Bar -->
+    <header class="neon-panel rounded-2xl p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div class="space-y-1.5">
+        <div class="inline-flex flex-wrap items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-cyan-950/80 text-cyan-300 border border-cyan-400/45 shadow-cyanSubtle">
+          <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+          <span>15-Jar Modular System • 2 Cubes ≈ 1.03 tsp (~5.84 Cubes ≈ 1 tbsp)</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+          Modular Cube <span class="text-cyan-400 drop-shadow-[0_0_10px_rgba(34,211,238,0.45)]">Meal Picker</span>
+        </h1>
+        <p class="text-xs sm:text-sm text-slate-400 max-w-2xl">
+          Mix and match pre-frozen cubes from your 4 Master Bases (32 oz) and 11 Accent Jars (16 oz), build every base from scratch, and check off your prep groceries.
+        </p>
+      </div>
+
+      <!-- Top Action Controls -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+        <button
+          id="btnRandomize"
+          type="button"
+          class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-cyan-400/15 hover:bg-cyan-400/25 text-cyan-200 border border-cyan-400/60 shadow-cyanGlow transition flex items-center gap-2 cursor-pointer"
+        >
+          <span>🎲</span>
+          <span>Randomize Meal</span>
+        </button>
+
+        <button
+          id="btnToggleMixer"
+          type="button"
+          class="px-4 py-2.5 rounded-xl text-sm font-semibold cyan-pill-idle border transition flex items-center gap-2 cursor-pointer"
+        >
+          <span>🧪</span>
+          <span id="mixerBtnLabel">Custom Cube Mixer</span>
+        </button>
+
+        <button
+          id="btnToggleJars"
+          type="button"
+          class="px-4 py-2.5 rounded-xl text-sm font-semibold cyan-pill-idle border transition flex items-center gap-2 cursor-pointer"
+        >
+          <span>🫙</span>
+          <span>15-Jar Reference</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Primary Top-Level View Navigation Bar -->
+    <nav aria-label="Main sections" class="neon-panel rounded-2xl p-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+      <button
+        id="tabMealPicker"
+        type="button"
+        data-view="meal-picker"
+        class="nav-tab-btn flex-1 py-3 px-4 rounded-xl text-sm font-semibold border transition flex items-center justify-center gap-2 cursor-pointer cyan-pill-active"
+      >
+        <span>🍽️</span>
+        <span>Meal Picker</span>
+      </button>
+      <button
+        id="tabBaseRecipes"
+        type="button"
+        data-view="base-recipes"
+        class="nav-tab-btn flex-1 py-3 px-4 rounded-xl text-sm font-semibold border transition flex items-center justify-center gap-2 cursor-pointer cyan-pill-idle"
+      >
+        <span>👨‍🍳</span>
+        <span>Base Recipes (15)</span>
+      </button>
+      <button
+        id="tabShoppingList"
+        type="button"
+        data-view="shopping-list"
+        class="nav-tab-btn flex-1 py-3 px-4 rounded-xl text-sm font-semibold border transition flex items-center justify-center gap-2 cursor-pointer cyan-pill-idle"
+      >
+        <span>🛒</span>
+        <span>Shopping List</span>
+        <span id="navShoppingBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-obsidian text-cyan-300 border border-cyan-400/40">0/0</span>
+      </button>
+    </nav>
+
+    <!-- Non-blocking Status Toast Banner -->
+    <div id="statusBanner" class="hidden rounded-xl px-4 py-3 text-sm bg-cyan-950/75 border border-cyan-400/60 text-cyan-100 shadow-cyanSubtle flex items-center justify-between gap-3">
+      <span id="statusMessage"></span>
+      <button id="btnDismissStatus" type="button" class="text-cyan-200 hover:text-white text-xs font-semibold px-2.5 py-1 rounded-lg bg-cyan-900/60 border border-cyan-400/35 cursor-pointer">
+        Dismiss
+      </button>
+    </div>
+
+    <!-- VIEW 1: MEAL PICKER -->
+    <div id="viewMealPicker" class="space-y-6">
+      <!-- Collapsible 15-Jar Reference Drawer / Panel -->
+      <section id="jarReferenceSection" class="hidden neon-panel rounded-2xl p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-cyan-400/20 pb-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+              <span class="text-cyan-400">🫙</span>
+              <span>15-Jar Freezer System Reference</span>
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-400">
+              Mini cube dimensions: 1.3 cm × 1.3 cm × 1.5 cm (~2.54 mL / 0.514 tsp per cube). 16 oz jar ≈ 118 cubes; 32 oz jar ≈ 240 cubes.
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              id="btnJumpToBaseRecipes"
+              type="button"
+              class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-cyan-400/15 hover:bg-cyan-400/25 text-cyan-200 border border-cyan-400/45 cursor-pointer"
+            >
+              Open Full Base Recipes →
+            </button>
+            <button
+              id="btnCloseJars"
+              type="button"
+              class="text-xs font-semibold px-3 py-1.5 rounded-xl cyan-pill-idle border cursor-pointer"
+            >
+              Hide Reference
+            </button>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-cyan-300">4 Master Bases (32 oz Wide-Mouth Jars • ~240 Cubes Each)</h3>
+          <div id="masterJarsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+        </div>
+
+        <div class="space-y-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-cyan-300">11 Accent & Finisher Jars (16 oz Jars • ~118 Cubes Each)</h3>
+          <div id="accentJarsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3"></div>
+        </div>
+      </section>
+
+      <!-- Collapsible Custom Cube Mixer -->
+      <section id="customMixerSection" class="hidden neon-panel rounded-2xl p-5 sm:p-6 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-cyan-400/20 pb-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+              <span class="text-cyan-400">🧪</span>
+              <span>Custom Cube Mixer (Build Your Own Dish)</span>
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-400">
+              Dial in cubes from any master or accent jar below and load it straight into your Active Recipe & Live Cube Tally.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              id="btnClearMixer"
+              type="button"
+              class="px-3.5 py-2 rounded-xl text-xs font-semibold cyan-pill-idle border cursor-pointer"
+            >
+              Clear Mixer
+            </button>
+            <button
+              id="btnApplyMixerToTally"
+              type="button"
+              class="px-4 py-2 rounded-xl text-xs font-semibold bg-cyan-400/20 hover:bg-cyan-400/30 text-cyan-100 border border-cyan-400/65 shadow-cyanSubtle cursor-pointer"
+            >
+              Load Mix into Tally
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="customDishTitle" class="block text-xs font-semibold uppercase tracking-wider text-cyan-300 mb-1">
+              Custom Dish Name
+            </label>
+            <input
+              id="customDishTitle"
+              type="text"
+              value="Custom Freezer Freestyle Bowl"
+              class="w-full px-3.5 py-2 rounded-xl bg-obsidian border border-cyan-400/30 focus:border-cyan-400 focus:outline-none text-sm text-white"
+            />
+          </div>
+          <div>
+            <label for="customDishAddIns" class="block text-xs font-semibold uppercase tracking-wider text-cyan-300 mb-1">
+              Pantry / Freezer / Fridge Add-Ins
+            </label>
+            <input
+              id="customDishAddIns"
+              type="text"
+              value="Rice or noodles, frozen veg, egg, fresh citrus or herbs"
+              class="w-full px-3.5 py-2 rounded-xl bg-obsidian border border-cyan-400/30 focus:border-cyan-400 focus:outline-none text-sm text-white"
+            />
+          </div>
+        </div>
+
+        <div id="mixerJarsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3"></div>
+      </section>
+
+      <!-- Main Workspace Grid: Left Filters & Meals (8 cols) + Right Active Recipe & Live Cube Tally (4 cols) -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        <!-- Left Column: Filters + Matching Recipe Cards -->
+        <div class="xl:col-span-8 space-y-5">
+          <!-- Filter Bar -->
+          <section class="neon-panel rounded-2xl p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-cyan-300">1. Protein</span>
+              <span id="resultsCountBadge" class="text-xs font-semibold text-cyan-200 bg-cyan-950/80 px-2.5 py-1 rounded-full border border-cyan-400/35"></span>
+            </div>
+            <div id="proteinFilterBar" class="flex flex-wrap gap-2"></div>
+
+            <div class="pt-1 border-t border-cyan-400/15">
+              <span class="block text-xs font-bold uppercase tracking-wider text-cyan-300 mb-2">2. Cultural Style</span>
+              <div id="styleFilterBar" class="flex flex-wrap gap-2"></div>
+            </div>
+
+            <div class="pt-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              <div class="relative flex-1">
+                <input
+                  id="searchInput"
+                  type="text"
+                  placeholder="Search dishes, cubes, or add-ins (e.g., ramen, mojo, shrimp, roux, sesame)..."
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian/95 border border-cyan-400/30 focus:border-cyan-400 focus:outline-none text-sm text-slate-100 placeholder-slate-500"
+                />
+              </div>
+              <button
+                id="btnResetFilters"
+                type="button"
+                class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold cyan-pill-idle border transition cursor-pointer shrink-0"
+              >
+                Reset Filters
+              </button>
+            </div>
+          </section>
+
+          <!-- Filtered Meals List -->
+          <section aria-label="Matching Recipes" class="space-y-3">
+            <div id="mealsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+            <div id="emptyState" class="hidden neon-panel rounded-2xl p-8 text-center space-y-3">
+              <div class="text-3xl">🧊</div>
+              <h3 class="text-lg font-bold text-white">No meals match those exact filters</h3>
+              <p class="text-sm text-slate-400 max-w-md mx-auto">
+                Try clearing your search text, switching the protein or cultural style, or opening the Custom Cube Mixer to invent your own combination.
+              </p>
+              <button
+                id="btnEmptyReset"
+                type="button"
+                class="px-4 py-2 rounded-xl text-sm font-semibold bg-cyan-400/20 hover:bg-cyan-400/30 text-cyan-100 border border-cyan-400/60 cursor-pointer"
+              >
+                Show All Meals
+              </button>
+            </div>
+          </section>
+        </div>
+
+        <!-- Right Column: Active Recipe & Live Cube Tally -->
+        <aside class="xl:col-span-4 space-y-5 xl:sticky xl:top-5">
+          <div id="activeRecipeCard" class="neon-panel rounded-2xl p-5 sm:p-6 space-y-5 shadow-cyanGlow">
+            <div class="flex items-start justify-between gap-3 border-b border-cyan-400/20 pb-4">
+              <div class="space-y-1.5 min-w-0">
+                <div class="text-[11px] font-bold uppercase tracking-widest text-cyan-400">
+                  Active Recipe & Live Cube Tally
+                </div>
+                <h2 id="activeTitle" class="text-xl sm:text-2xl font-extrabold text-white leading-tight break-words"></h2>
+                <div id="activeMetaBadges" class="flex flex-wrap items-center gap-2 pt-0.5"></div>
+              </div>
+              <button
+                id="btnCopyRecipe"
+                type="button"
+                class="px-3 py-1.5 rounded-xl text-xs font-semibold cyan-pill-idle border transition shrink-0 cursor-pointer"
+              >
+                Copy
+              </button>
+            </div>
+
+            <!-- Batch / Bowl Multiplier -->
+            <div class="flex items-center justify-between gap-3 tally-box rounded-xl p-3">
+              <div>
+                <div class="text-xs font-bold text-white">Batch / Bowl Multiplier</div>
+                <div class="text-[11px] text-slate-400">Scale cube counts live (0.5× – 4.0×)</div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button
+                  id="btnDecScale"
+                  type="button"
+                  aria-label="Decrease multiplier"
+                  class="w-9 h-9 rounded-xl cyan-pill-idle border font-bold text-base flex items-center justify-center cursor-pointer"
+                >
+                  −
+                </button>
+                <span id="scaleValue" class="min-w-[3.25rem] text-center text-sm font-extrabold text-cyan-300">1.0×</span>
+                <button
+                  id="btnIncScale"
+                  type="button"
+                  aria-label="Increase multiplier"
+                  class="w-9 h-9 rounded-xl cyan-pill-idle border font-bold text-base flex items-center justify-center cursor-pointer"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+
+            <!-- Summary Totals: Cubes, Tbsp, Tsp -->
+            <div class="grid grid-cols-3 gap-2.5 text-center">
+              <div class="tally-box rounded-xl p-3">
+                <div class="text-[11px] font-medium text-slate-400">Total Cubes</div>
+                <div id="totalCubesDisplay" class="text-xl sm:text-2xl font-extrabold text-cyan-300 mt-0.5">0</div>
+              </div>
+              <div class="tally-box rounded-xl p-3">
+                <div class="text-[11px] font-medium text-slate-400">Tablespoons</div>
+                <div id="totalTbspDisplay" class="text-xl sm:text-2xl font-extrabold text-white mt-0.5">0.00</div>
+              </div>
+              <div class="tally-box rounded-xl p-3">
+                <div class="text-[11px] font-medium text-slate-400">Teaspoons</div>
+                <div id="totalTspDisplay" class="text-xl sm:text-2xl font-extrabold text-white mt-0.5">0.0</div>
+              </div>
+            </div>
+
+            <!-- Per-Jar Cube Breakdown -->
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold uppercase tracking-wider text-cyan-300">Cubes Pulled Per Jar</span>
+                <span class="text-slate-400">2 cubes ≈ 1.03 tsp</span>
+              </div>
+              <div id="perJarBreakdown" class="space-y-2.5"></div>
+            </div>
+
+            <!-- Pantry / Freezer / Fridge Add-Ins -->
+            <div class="space-y-1.5 pt-3 border-t border-cyan-400/20">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-cyan-300">Pantry / Freezer / Fridge Add-Ins</h3>
+              <p id="activeAddIns" class="text-xs sm:text-sm text-slate-200 leading-relaxed"></p>
+            </div>
+
+            <!-- Quick Prep & Finish Steps -->
+            <div class="space-y-2 pt-3 border-t border-cyan-400/20">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-cyan-300">Quick Prep & Finish</h3>
+              <ol id="activeSteps" class="space-y-1.5 text-xs sm:text-sm text-slate-300 list-decimal list-inside leading-relaxed"></ol>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <!-- VIEW 2: BASE RECIPES (ALL 15 JARS) -->
+    <section id="viewBaseRecipes" class="hidden space-y-5">
+      <div class="neon-panel rounded-2xl p-5 sm:p-6 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-cyan-400/20 pb-4">
+          <div class="space-y-1">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-cyan-950/80 text-cyan-300 border border-cyan-400/40">
+              Full Batch Build Menu • 4 Masters (32 oz) + 11 Accents (16 oz)
+            </div>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-white">15-Jar Base & Accent Cooking Guide</h2>
+            <p class="text-xs sm:text-sm text-slate-400">
+              Exact starting proportions, target yields, step-by-step cooking/prep instructions, and straining or blending notes for every jar.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" data-jar-filter="All" class="jar-filter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition cursor-pointer cyan-pill-active">
+              All (15)
+            </button>
+            <button type="button" data-jar-filter="Master Base" class="jar-filter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition cursor-pointer cyan-pill-idle">
+              Master Bases (4)
+            </button>
+            <button type="button" data-jar-filter="Accent Jar" class="jar-filter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition cursor-pointer cyan-pill-idle">
+              Accent Jars (11)
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <input
+            id="baseRecipeSearch"
+            type="text"
+            placeholder="Search base recipes by name, ingredient, or method (e.g., chicken stock, onion, roux, shrimp)..."
+            class="flex-1 px-3.5 py-2.5 rounded-xl bg-obsidian/95 border border-cyan-400/30 focus:border-cyan-400 focus:outline-none text-sm text-slate-100 placeholder-slate-500"
+          />
+          <span id="baseRecipeCount" class="text-xs font-medium text-cyan-200 self-center">Showing 15 of 15 bases</span>
+        </div>
+      </div>
+
+      <div id="baseRecipesGrid" class="grid grid-cols-1 lg:grid-cols-2 gap-5"></div>
+    </section>
+
+    <!-- VIEW 3: INTERACTIVE SHOPPING LIST -->
+    <section id="viewShoppingList" class="hidden space-y-5">
+      <div class="neon-panel rounded-2xl p-5 sm:p-6 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-cyan-400/20 pb-4">
+          <div class="space-y-1">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-cyan-950/80 text-cyan-300 border border-cyan-400/40">
+              Initial 15-Jar Prep • Saved Automatically on Device
+            </div>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-white">Interactive Grocery Shopping Checklist</h2>
+            <p class="text-xs sm:text-sm text-slate-400">
+              Tap any item to check it off while shopping. Your progress saves automatically in your browser.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button
+              id="btnToggleHideChecked"
+              type="button"
+              class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold cyan-pill-idle border transition cursor-pointer"
+            >
+              Hide Checked: Off
+            </button>
+            <button
+              id="btnResetShoppingChecks"
+              type="button"
+              class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-rose-950/50 hover:bg-rose-900/60 text-rose-200 border border-rose-400/45 transition cursor-pointer"
+            >
+              Reset Checks
+            </button>
+          </div>
+        </div>
+
+        <div class="tally-box rounded-xl p-4 space-y-2">
+          <div class="flex items-center justify-between text-xs sm:text-sm">
+            <span class="font-semibold text-white">Grocery Progress</span>
+            <span id="shoppingProgressText" class="font-bold text-cyan-300">0 of 0 items checked (0%)</span>
+          </div>
+          <div class="w-full h-2.5 rounded-full bg-slate-900 border border-cyan-400/20 overflow-hidden">
+            <div id="shoppingProgressBar" class="h-full jar-bar-fill transition-all duration-200 rounded-full" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div id="shoppingCategoryFilterBar" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <div id="shoppingCategoriesContainer" class="space-y-4"></div>
+    </section>
+  </div>
+
+  <script>
+    /**
+     * MODULAR CUBE MEAL PICKER APPLICATION
+     * Cube measurement constants:
+     * - Each mini cube is ~1.3cm x 1.3cm x 1.5cm = 2.535 mL
+     * - 1 US teaspoon = 4.92892 mL -> ~0.514 tsp per cube (2 cubes ≈ 1.03 tsp)
+     * - 1 US tablespoon = 14.7868 mL -> ~5.833 cubes per tbsp (5.84 cubes ≈ 1 tbsp)
+     */
+    const CUBES_PER_TBSP = 5.84;
+    const TSP_PER_CUBE = 0.514;
+    const SHOPPING_STORAGE_KEY = 'modular_cube_shopping_checked_v1';
+
+    const PROTEINS = ['Pork', 'Chicken', 'Seafood', 'Beef', 'Eggs & Beans'];
+    const STYLES = ['Asian', 'Caribbean / Hispanic', 'Cajun / Southern', 'American / Comfort'];
+
+    // Complete 15-Jar Definitions (4 Master 32oz + 11 Accent 16oz) + Full Cooking Recipes
+    const JARS = [
+      {
+        id: 'master-asian',
+        name: 'Savory Umami / Soy-Aromatic',
+        shortName: 'Asian Umami Master',
+        type: 'Master Base',
+        jarSize: '32 oz',
+        targetYield: '~2.5 cups (20 fl oz / ~240 cubes)',
+        prepTime: '35–40 mins',
+        cubesPerJar: 240,
+        role: 'Foundation for ramen, stir-fries, fried rice, and savory noodle broths (soy, ginger, garlic, scallion, mirin, sake, kombu, sesame).',
+        ingredients: [
+          '3 cups unsalted chicken or pork stock',
+          '1 cup low-sodium soy sauce',
+          '1/2 cup mirin',
+          '1/4 cup sake (or dry sherry)',
+          '3 inches fresh ginger, sliced',
+          '6 cloves garlic, smashed',
+          '1 bunch scallions, cut into 2-inch pieces',
+          '1 piece dried kombu (3 x 3 inches)',
+          '1 tsp toasted sesame oil (added off heat at end)'
+        ],
+        steps: [
+          'Combine stock, soy sauce, mirin, sake, sliced ginger, smashed garlic, scallions, and kombu in a pot over medium heat.',
+          'Remove the kombu after 10 minutes so it does not turn bitter, then gently simmer uncovered for about 25–30 minutes until reduced to ~2.5 cups.',
+          'Strain out solids, stir in 1 tsp toasted sesame oil off heat, cool completely, and freeze in mini cube trays.'
+        ],
+        strainingNote: 'Strain through a fine-mesh stainless steel strainer, pressing gently on the ginger, garlic, and scallions without forcing pulp through.'
+      },
+      {
+        id: 'master-hispanic',
+        name: 'Roasted Chili, Citrus & Spice',
+        shortName: 'Hispanic / Caribbean Master',
+        type: 'Master Base',
+        jarSize: '32 oz',
+        targetYield: '~2.5 cups (20 fl oz / ~240 cubes)',
+        prepTime: '45–50 mins',
+        cubesPerJar: 240,
+        role: 'Foundation for Caribbean & Hispanic bowls, braised meats, beans, and citrus-chili sauces (charred peppers/onion, cumin, paprika, lime/orange).',
+        ingredients: [
+          '5 cups unsalted chicken or vegetable stock',
+          '1 large white or yellow onion, halved',
+          '2 jalapeños, halved',
+          '1 sweet red or orange bell pepper, seeded',
+          '6 cloves garlic, unpeeled',
+          '1 tbsp ground cumin',
+          '2 tsp smoked paprika',
+          '1 tsp Mexican oregano',
+          '1 small bunch fresh cilantro stems',
+          '1 tsp kosher salt',
+          '1/2 cup fresh orange juice + 1/4 cup fresh lime juice (stirred in off heat)'
+        ],
+        steps: [
+          'Char the halved onion, jalapeños, bell pepper, and unpeeled garlic under a broiler or in a dry skillet until blackened in spots, then peel the garlic.',
+          'Add charred aromatics, stock, cumin, smoked paprika, Mexican oregano, cilantro stems, and salt to a pot; simmer until reduced to ~2.5 cups.',
+          'Strain the stock, stir in fresh orange juice and lime juice off the heat so citrus stays bright, cool, and freeze.'
+        ],
+        strainingNote: 'Strain through a fine-mesh stainless steel strainer to catch charred skins, seeds, and cilantro stems before adding the fresh citrus juices.'
+      },
+      {
+        id: 'master-mirepoix',
+        name: 'Classic Herb & Mirepoix',
+        shortName: 'Herb & Mirepoix Master',
+        type: 'Master Base',
+        jarSize: '32 oz',
+        targetYield: '~2.5 cups (20 fl oz / ~240 cubes)',
+        prepTime: '45–55 mins',
+        cubesPerJar: 240,
+        role: 'Foundation for American/comfort gravies, chicken & dumplings, chowders, and pan sauces (roasted onion, carrot, celery, garlic, thyme, bay).',
+        ingredients: [
+          '6 cups unsalted chicken or beef stock',
+          '1 medium yellow onion, chopped',
+          '2 medium carrots, chopped',
+          '2 celery stalks, chopped',
+          '4 cloves garlic, smashed',
+          '4 sprigs fresh thyme (or 1 tsp dried thyme)',
+          '2 dried bay leaves',
+          '1 tsp whole black peppercorns',
+          '1 tsp kosher salt',
+          '1 tbsp oil or butter (for sautéing/roasting)'
+        ],
+        steps: [
+          'Sauté chopped onion, carrots, and celery in 1 tbsp oil or butter (or roast at 425°F for 25 minutes) until browned and sweet.',
+          'Add smashed garlic, thyme, bay leaves, peppercorns, salt, and 6 cups stock; simmer uncovered until reduced by more than half to ~2.5 cups.',
+          'Strain, discard solids and bay leaves, cool thoroughly, and freeze in mini cube trays.'
+        ],
+        strainingNote: 'Strain through a fine-mesh stainless steel strainer; press gently to extract concentrated stock without pushing vegetable mash into the base.'
+      },
+      {
+        id: 'master-seafood',
+        name: 'Rich Crustacean & Seafood Umami',
+        shortName: 'Seafood Umami Master',
+        type: 'Master Base',
+        jarSize: '32 oz',
+        targetYield: '~2.5 cups (20 fl oz / ~240 cubes)',
+        prepTime: '40–45 mins',
+        cubesPerJar: 240,
+        role: 'Foundation for shrimp/crab/fish bowls, jambalaya, and coastal broths (roasted shrimp/crab shells, aromatics, wine, kombu).',
+        ingredients: [
+          '5 cups water or clam juice (or a mix of both)',
+          '1/2 cup dry white wine (or sake)',
+          'Shells and heads from 1 lb raw shrimp (or crab shells)',
+          '1 medium onion, chopped',
+          '2 celery stalks, chopped',
+          '4 cloves garlic, smashed',
+          '2 inches fresh ginger, sliced',
+          '1 piece dried kombu (3 x 3 inches)',
+          '1 tsp whole black peppercorns',
+          '1 dried bay leaf',
+          '1 tsp kosher salt',
+          '1 tbsp oil (for sautéing shells)'
+        ],
+        steps: [
+          'Sauté shrimp or crab shells in 1 tbsp oil over medium-high heat for 3–4 minutes until bright pink and fragrant.',
+          'Add chopped onion, celery, garlic, ginger, kombu, peppercorns, bay leaf, salt, white wine, and water/clam juice.',
+          'Simmer gently for 25–30 minutes until reduced to ~2.5 cups (avoid boiling aggressively or over-simmering shells so it stays clean, not bitter), then strain and cool.'
+        ],
+        strainingNote: 'Strain through a fine-mesh stainless steel strainer to remove all shells, aromatics, and peppercorns cleanly.'
+      },
+      {
+        id: 'accent-roux',
+        name: 'Blond Roux',
+        shortName: 'Blond Roux (1:1 Butter+Flour)',
+        type: 'Accent Jar',
+        jarSize: '16 oz',
+        targetYield: '~1 cup (~118 cubes)',
+        prepTime: '10 mins',
+        cubesPerJar: 118,
+        role: 'Thickener for gravies, Cajun/Creole pan sauces, veloutés, and creamy reductions.',
+        ingredients: [
+          '1/2 cup (1 stick / 4 oz) unsalted butter',
+          '1/2 cup all-purpose flour'
+        ],
+        steps: [
+          'Melt 1/2 cup unsalted butter in a skillet or saucepan over medium-low heat.',
+          'Whisk in 1/2 cup all-purpose flour and cook while stirring constantly for 3–4 minutes until smooth, bubbly, and pale golden.',
+          'Cool slightly so it does not melt your mold, spoon/spread into cubes or a parchment-lined pan, and freeze solid.'
+        ],
+        strainingNote: 'No straining needed—whisk continuously while cooking so the roux stays lump-free and silky.'
+      },
+      {
+        id: 'accent-herb-butter',
+        name: 'Garlic-Herb Compound Butter',
+        shortName: 'Garlic-Herb Butter',
+        type: 'Accent Jar',
+        jarSize: '16 oz',
+        targetYield: '~1 cup (~118 cubes)',
+        prepTime: '10 mins',
+        cubesPerJar: 118,
+        role: 'Steak toppers, garlic bread, roasted vegetables, and glossy pan-sauce finishes (butter, garlic, rosemary, thyme).',
+        ingredients: [
+          '2 sticks (1 cup / 8 oz) unsalted butter, softened to room temp',
+          '4 cloves garlic, very finely grated or minced',
+          '1 tbsp fresh rosemary, very finely minced',
+          '1 tbsp fresh thyme, very finely minced',
+          '1/2 tsp kosher salt'
+        ],
+        steps: [
+          'Mash and stir softened butter with finely grated garlic, minced rosemary, minced thyme, and kosher salt until evenly combined.',
+          'Pack into mini cube molds or spread 1/2-inch thick on parchment paper, freeze solid, and slice/transfer to your 16-oz jar.'
+        ],
+        strainingNote: 'No straining needed—mince herbs and grate garlic finely so every cube distributes evenly.'
+      },
+      {
+        id: 'accent-pork-fat',
+        name: 'Clean Pork Fat / Aromatic Lard',
+        shortName: 'Clean Pork Fat / Lard',
+        type: 'Accent Jar',
+        jarSize: '16 oz',
+        targetYield: '~1 to 1.25 cups (~118 cubes)',
+        prepTime: '30–45 mins',
+        cubesPerJar: 118,
+        role: 'Unsmoked chashu/pork drippings or scallion-ginger lard for ramen aroma oil, stir-fries, and rich finishes.',
+        ingredients: [
+          '1 lb unsmoked pork belly trimmings or pork fat back (or fat skimmed from chilled chashu liquid)',
+          '2–3 tbsp water (helps start rendering gently without scorching)',
+          'Optional aroma boost: 2 slices ginger + 2 scallion pieces steeped for 5 minutes before straining'
+        ],
+        steps: [
+          'Dice pork fat trimmings into small pieces and place in a heavy pan over low heat with 2–3 tbsp water.',
+          'Render slowly until fat melts out and cracklings turn light golden; optionally steep ginger/scallions for 5 minutes off high heat.',
+          'Cool slightly, strain carefully, cool to room temp, and freeze into cubes.'
+        ],
+        strainingNote: 'Strain through a fine-mesh sieve lined with a paper towel or 2 layers of cheesecloth to trap tiny browned meat bits that can scorch or go rancid.'
+      },
+      {
+        id: 'accent-bacon-fat',
+        name: 'Smoky Bacon Drippings',
+        shortName: 'Smoky Bacon Drippings',
+        type: 'Accent Jar',
+        jarSize: '16 oz',
+        targetYield: '~1 cup (~118 cubes)',
+        prepTime: '10–15 mins',
+        cubesPerJar: 118,
+        role: 'Strained bacon drippings for smoky Cajun beans, greens, chowders, and savory depth.',
+        ingredients: [
+          '~1 cup saved bacon grease (or rendered from thick-cut bacon)'
+        ],
+        steps: [
+          'Warm saved bacon drippings gently just until liquid and pourable (do not overheat or smoke).',
+          'Strain out any dark sediment or bits, let cool slightly, and freeze in cubes.'
+        ],
+        strainingNote: 'Pass through a fine-mesh strainer lined with a paper towel or cheesecloth so burnt bacon specks do not end up in your cubes.'
+      },
+      {
+        id: 'accent-red-pepper',
+        name: 'Roasted Red/Orange Pepper & Smoked Chili Paste',
+        shortName: 'Roasted Red Pepper Paste',
+        type: 'Accent Jar',
+        jarSize: '16 oz',
+        targetYield: '~1.25 cups (~118 cubes)',
+        prepTime: '35–40 mins',
+        cubesPerJar: 118,
+        role: 'Sweet-smoky pepper body & color for Cajun, Caribbean, and seafood dishes without tomatoes.',
+        ingredients: [
+          '4–5 sweet red or orange bell peppers, halved and seeded',
+          '4–6 cloves roasted garlic (peeled)',
+          '1 tbsp smoked paprika',
+          '1 tbsp olive oil',
+          '1 tsp apple cider vinegar',
+          '1/2 tsp kosher salt'
+        ],
+        steps: [
+          'Roast halved bell peppers cut-side down at 425°F for 25–30 minutes until blistered and charred, then steam covered for 5 minutes if desired.',
+          'Combine roasted peppers, roasted garlic, smoked paprika, olive oil, apple cider vinegar, and salt in a blender or food chopper.',
+          'Blend until completely smooth, cool, and freeze into cubes or a parchment sheet.'
+        ],
+        strainingNote: 'Do not strain—blend completely smooth so the rich pepper pulp gives sauces velvety body and color.'
+      },
+      {
+        id: 'accent-jalapeno-lime',
+        name: 'Charred Jalapeño, Garlic & Cilantro-Lime Purée',
+        shortName: 'Charred Jalapeño-Lime',
+        type: 'Accent Jar',
+        jarSize: '16 oz',
+        targetYield: '~1 cup (~118 cubes)',
+        prepTime: '25–30 mins',
+        cubesPerJar: 118,
+        role: 'Bright chili heat, cilantro freshness, and lime acidity for tacos, bowls, and glazes.',
+        ingredients: [
+          '4–5 jalapeños, charred (remove seeds for milder heat or keep some for extra kick)',
+          '4–6 cloves roasted garlic, peeled',
+          '1 bunch fresh cilantro (leaves and tender stems)',
+          'Juice of 3 fresh limes',
+          '2 tbsp neutral oil (avocado, vegetable, or olive oil)',
+          '1/2 tsp kosher salt'
+        ],
+        steps: [
+          'Char jalapeños until blistered and blackened in spots, then let cool briefly.',
+          'Blend charred jalapeños, roasted garlic, cilantro, fresh lime juice, neutral oil, and salt until smooth.',
+          'Transfer to mini cube trays or freeze flat on parchment and cube.'
+        ],
+        strainingNote: 'Blend smooth rather than straining so you keep the vibrant herb and pepper texture; add a splash of oil/lime juice if needed to blend cleanly.'
+      },
+      {
+        id: 'accent-citrus-glaze',
+        name: 'Sweet-Heat Citrus & Ginger Glaze',
+        shortName: 'Sweet-Heat Citrus-Ginger',
+        type: 'Accent Jar',
+        jarSize: '16 oz',
+        targetYield: '~1 cup (~118 cubes)',
+        prepTime: '20 mins',
+        cubesPerJar: 118,
+        role: 'Orange-ginger-chili reduction for sticky glazes on chicken, shrimp, pork, and noodle bowls.',
+        ingredients: [
+          '1.5 cups fresh orange juice',
+          '1/3 cup honey or brown sugar',
+          '2 tbsp fresh ginger, grated',
+          '1 tbsp rice vinegar',
+          '1 tsp crushed red pepper flakes'
+        ],
+        steps: [
+          'Combine orange juice, honey or brown sugar, grated ginger, rice vinegar, and crushed red pepper flakes in a saucepan.',
+          'Simmer over medium heat for 12–15 minutes until reduced and syrupy enough to coat the back of a spoon.',
+          'Strain, cool completely, and freeze in mini cube trays.'
+        ],
+        strainingNote: 'Strain through a fine-mesh strainer to remove fibrous ginger bits and chili flakes so the glaze pours cleanly into small molds.'
+      },
+      {
+        id: 'accent-coconut-lime',
+        name: 'Creamy Coconut-Lime & Lemongrass Reduction',
+        shortName: 'Coconut-Lime Reduction',
+        type: 'Accent Jar',
+        jarSize: '16 oz',
+        targetYield: '~1 cup (~118 cubes)',
+        prepTime: '20 mins',
+        cubesPerJar: 118,
+        role: 'Tropical creamy body with lemongrass, ginger, and lime for Caribbean, Asian, and seafood dishes.',
+        ingredients: [
+          '1 can (13.5 oz) full-fat coconut milk',
+          '2 stalks fresh lemongrass, smashed',
+          '1 inch fresh ginger, sliced',
+          'Zest and juice of 2 fresh limes'
+        ],
+        steps: [
+          'Simmer full-fat coconut milk with smashed lemongrass stalks and sliced ginger over medium-low heat until reduced by about one-third.',
+          'Remove from heat, strain out solids, and stir in fresh lime zest and lime juice.',
+          'Cool completely and freeze in mini cube trays.'
+        ],
+        strainingNote: 'Strain through a fine-mesh strainer to catch tough lemongrass fibers and ginger slices.'
+      },
+      {
+        id: 'accent-sesame-miso',
+        name: 'Toasted Sesame, Miso & Chili Crisp Paste',
+        shortName: 'Sesame-Miso-Chili Paste',
+        type: 'Accent Jar',
+        jarSize: '16 oz',
+        targetYield: '~1 cup (~118 cubes)',
+        prepTime: '10 mins',
+        cubesPerJar: 118,
+        role: 'Deep nutty umami, miso richness, and chili warmth for ramen, noodles, and marinades.',
+        ingredients: [
+          '1/2 cup white or red miso paste',
+          '1/4 cup toasted sesame oil',
+          '2 tbsp chili crisp (or extra chili flakes + neutral oil)',
+          '2 cloves garlic, finely grated'
+        ],
+        steps: [
+          'Whisk or blend miso paste, toasted sesame oil, chili crisp, and finely grated garlic until completely uniform.',
+          'Spoon into mini cube molds or spread on parchment paper and freeze solid.'
+        ],
+        strainingNote: 'No straining needed—the paste is naturally thick and cohesive.'
+      },
+      {
+        id: 'accent-mushroom-bomb',
+        name: 'Roasted Mushroom & Shallot Umami Bomb',
+        shortName: 'Roasted Mushroom-Shallot',
+        type: 'Accent Jar',
+        jarSize: '16 oz',
+        targetYield: '~1 cup (~118 cubes)',
+        prepTime: '25 mins',
+        cubesPerJar: 118,
+        role: 'Concentrated browned mushroom & shallot paste for steak sauces, gravies, noodles, and dumplings.',
+        ingredients: [
+          '1 lb cremini or shiitake mushrooms, finely minced',
+          '3 medium shallots, finely minced',
+          '2 tbsp oil or butter',
+          '2 tbsp Worcestershire sauce or soy sauce',
+          '1/4 cup unsalted stock'
+        ],
+        steps: [
+          'Sauté finely minced mushrooms and shallots in 2 tbsp oil or butter over medium-high heat until deeply browned and moisture cooks off.',
+          'Deglaze with Worcestershire or soy sauce and 1/4 cup stock, simmering until thick and pasty.',
+          'Pulse briefly in a food chopper/blender if desired, cool, and freeze into cubes.'
+        ],
+        strainingNote: 'Do not strain—keep the deeply browned mushroom and shallot paste intact for maximum umami and body.'
+      },
+      {
+        id: 'accent-lemon-caper-wine',
+        name: 'Lemon, Caper & White Wine Pan-Sauce Base',
+        shortName: 'Lemon-Caper-Wine Base',
+        type: 'Accent Jar',
+        jarSize: '16 oz',
+        targetYield: '~1 cup (~118 cubes)',
+        prepTime: '15–20 mins',
+        cubesPerJar: 118,
+        role: 'Bright savory pan-sauce reduction with white wine, lemon, garlic, and capers for seafood & poultry.',
+        ingredients: [
+          '1 cup dry white wine (such as Pinot Grigio or Sauvignon Blanc)',
+          '1/3 cup fresh lemon juice',
+          '3 cloves garlic, smashed',
+          '2 tbsp capers (drained or lightly rinsed)'
+        ],
+        steps: [
+          'Simmer dry white wine, fresh lemon juice, smashed garlic, and capers over medium heat until reduced by about half.',
+          'Cool completely and freeze in mini cube trays.'
+        ],
+        strainingNote: 'Optional: pass through a fine-mesh strainer if you prefer a smooth liquid base, or leave the capers in so each cube carries briny caper pops.'
+      }
+    ];
+
+    // Categorized Initial 15-Jar Shopping List
+    const SHOPPING_CATEGORIES = [
+      {
+        id: 'produce',
+        title: 'Fresh Produce & Herbs',
+        icon: '🥬',
+        items: [
+          { id: 'prod-onions', label: 'Yellow or white onions (4 medium/large)', note: 'Herb-Mirepoix, Hispanic/Citrus, Seafood' },
+          { id: 'prod-shallots', label: 'Shallots (3 medium)', note: 'Roasted Mushroom-Shallot Bomb' },
+          { id: 'prod-garlic', label: 'Garlic (4 whole heads)', note: 'Used across most master & accent jars' },
+          { id: 'prod-ginger', label: 'Fresh ginger (1 large hand, ~6–8 inches)', note: 'Asian Master, Seafood Master, Citrus Glaze, Coconut-Lime' },
+          { id: 'prod-carrots', label: 'Carrots (2 medium)', note: 'Herb-Mirepoix Master' },
+          { id: 'prod-celery', label: 'Celery (1 bunch / ~4 stalks)', note: 'Herb-Mirepoix & Seafood Master' },
+          { id: 'prod-bell-peppers', label: 'Sweet red or orange bell peppers (5–6 whole)', note: '1 for Hispanic Master + 4–5 for Red Pepper Paste' },
+          { id: 'prod-jalapenos', label: 'Jalapeños (6–7 whole)', note: '2 for Hispanic Master + 4–5 for Jalapeño-Lime Purée' },
+          { id: 'prod-scallions', label: 'Scallions / green onions (1–2 bunches)', note: 'Asian Umami Master & optional Aromatic Lard' },
+          { id: 'prod-cilantro', label: 'Fresh cilantro (2 bunches)', note: 'Stems for Hispanic Master + leaves for Jalapeño-Lime' },
+          { id: 'prod-rosemary', label: 'Fresh rosemary (1 small pack)', note: 'Garlic-Herb Compound Butter' },
+          { id: 'prod-thyme', label: 'Fresh thyme (1 small pack)', note: 'Herb-Mirepoix & Garlic-Herb Butter' },
+          { id: 'prod-lemongrass', label: 'Fresh lemongrass (2 stalks)', note: 'Coconut-Lime Reduction' },
+          { id: 'prod-mushrooms', label: 'Cremini or shiitake mushrooms (1 lb)', note: 'Roasted Mushroom-Shallot Bomb' },
+          { id: 'prod-limes', label: 'Fresh limes (5–6 whole)', note: 'Hispanic Master, Jalapeño-Lime, Coconut-Lime' },
+          { id: 'prod-lemons', label: 'Fresh lemons (2–3 whole)', note: 'Lemon-Caper-Wine Base' },
+          { id: 'prod-oj', label: 'Fresh oranges or 100% orange juice (1 quart / 32 oz)', note: '1/2 cup Hispanic Master + 1.5 cups Citrus Glaze' }
+        ]
+      },
+      {
+        id: 'meat-dairy',
+        title: 'Meat, Seafood & Dairy',
+        icon: '🥩',
+        items: [
+          { id: 'md-butter', label: 'Unsalted butter (3 sticks / 12 oz)', note: '1 stick Blond Roux + 2 sticks Garlic-Herb Butter' },
+          { id: 'md-shrimp', label: 'Raw shell-on shrimp or crab shells (1 lb)', note: 'Shells for Seafood Master; freeze shrimp meat for meals' },
+          { id: 'md-pork-fat', label: 'Pork belly trimmings or fat back (1 lb, if no chashu fat)', note: 'Clean Pork Fat / Lard' },
+          { id: 'md-bacon-fat', label: 'Saved bacon grease or 1 lb thick-cut bacon (~1 cup)', note: 'Smoky Bacon Drippings' }
+        ]
+      },
+      {
+        id: 'broth-liquids',
+        title: 'Broth, Canned Goods & Liquids',
+        icon: '🫗',
+        items: [
+          { id: 'bl-stock', label: 'Unsalted chicken or beef stock (4 cartons / 32 oz each)', note: '6 cups Mirepoix + 3 cups Asian + 5 cups Hispanic + 1/4 cup Mushroom' },
+          { id: 'bl-clam', label: 'Clam juice (1–2 bottles / 8 oz each, or use water)', note: 'Seafood Umami Master' },
+          { id: 'bl-coconut', label: 'Full-fat coconut milk (1 can / 13.5 oz)', note: 'Coconut-Lime Reduction' },
+          { id: 'bl-wine', label: 'Dry white wine (1 bottle / 750 mL)', note: '1/2 cup Seafood Master + 1 cup Lemon-Caper-Wine' },
+          { id: 'bl-sake', label: 'Sake or dry sherry (1 small bottle)', note: '1/4 cup Asian Umami Master' },
+          { id: 'bl-mirin', label: 'Mirin (1 bottle)', note: '1/2 cup Asian Umami Master' },
+          { id: 'bl-soy', label: 'Low-sodium soy sauce (1 bottle)', note: '1 cup Asian Umami Master' },
+          { id: 'bl-worcestershire', label: 'Worcestershire sauce (1 bottle)', note: '2 tbsp Mushroom-Shallot Bomb' },
+          { id: 'bl-capers', label: 'Capers in brine (1 small jar)', note: '2 tbsp Lemon-Caper-Wine Base' },
+          { id: 'bl-vinegars', label: 'Rice vinegar & apple cider vinegar (1 bottle each)', note: '1 tbsp rice vinegar in Glaze + 1 tsp ACV in Red Pepper Paste' }
+        ]
+      },
+      {
+        id: 'pastes-oils',
+        title: 'Pastes, Oils & Condiments',
+        icon: '🫙',
+        items: [
+          { id: 'po-miso', label: 'White or red miso paste (1 tub)', note: '1/2 cup Sesame-Miso-Chili Paste' },
+          { id: 'po-chili-crisp', label: 'Chili crisp (1 jar)', note: '2 tbsp Sesame-Miso-Chili Paste' },
+          { id: 'po-sesame-oil', label: 'Toasted sesame oil (1 small bottle)', note: 'Asian Master & Sesame-Miso-Chili Paste' },
+          { id: 'po-neutral-oil', label: 'Refined avocado oil or vegetable oil (1 bottle)', note: 'High-heat searing, roasting & Jalapeño-Lime Purée' },
+          { id: 'po-olive-oil', label: 'Olive oil (1 bottle)', note: 'Roasted Red Pepper Paste & Mushroom Bomb' },
+          { id: 'po-sweetener', label: 'Honey or brown sugar (1 bottle/bag)', note: '1/3 cup Sweet-Heat Citrus Glaze' }
+        ]
+      },
+      {
+        id: 'spices-baking',
+        title: 'Dried Spices, Seaweed & Baking',
+        icon: '🧂',
+        items: [
+          { id: 'sb-kombu', label: 'Dried kombu kelp (1 pack, need two 3x3" pieces)', note: 'Asian Master & Seafood Master' },
+          { id: 'sb-flour', label: 'All-purpose flour (1 small bag)', note: '1/2 cup for Blond Roux' },
+          { id: 'sb-paprika', label: 'Smoked paprika (1 jar)', note: 'Hispanic Master & Roasted Red Pepper Paste' },
+          { id: 'sb-cumin', label: 'Ground cumin (1 jar)', note: 'Hispanic / Caribbean Master' },
+          { id: 'sb-oregano', label: 'Mexican oregano (1 jar)', note: 'Hispanic / Caribbean Master' },
+          { id: 'sb-red-pepper-flakes', label: 'Crushed red pepper flakes (1 jar)', note: 'Sweet-Heat Citrus Glaze' },
+          { id: 'sb-peppercorns', label: 'Whole black peppercorns (1 jar)', note: 'Herb-Mirepoix & Seafood Master' },
+          { id: 'sb-bay-leaves', label: 'Dried bay leaves (1 jar)', note: 'Herb-Mirepoix & Seafood Master' },
+          { id: 'sb-salt', label: 'Kosher salt (1 box)', note: 'Seasoning across bases & pastes' }
+        ]
+      },
+      {
+        id: 'gear-jars',
+        title: 'Jars, Trays & Prep Gear',
+        icon: '🧊',
+        items: [
+          { id: 'gj-32oz', label: '32 oz wide-mouth mason jars (4 jars)', note: 'For the 4 Master Bases' },
+          { id: 'gj-16oz', label: '16 oz mason jars (11 jars)', note: 'For the 11 Accent & Finisher Bases' },
+          { id: 'gj-trays', label: 'Silicone mini ice cube trays, 78-cube (2–4 trays)', note: '2 cubes ≈ 1.03 tsp (~5.84 cubes ≈ 1 tbsp)' },
+          { id: 'gj-strainer', label: 'Fine-mesh stainless steel strainer & paper towels/cheesecloth', note: 'For straining stocks and clarifying fats' },
+          { id: 'gj-parchment', label: 'Parchment paper & masking tape / marker', note: 'For labeling lids & freezing thick pastes flat' }
+        ]
+      }
+    ];
+
+    /**
+     * Expanded Meal Catalog:
+     * 5 Proteins x 4 Cultural Styles x 7 Distinct Recipes = 140 Recipes.
+     * Every recipe has an exact single `protein` and exact single `style` from PROTEINS / STYLES.
+     */
+    const MEALS = [
+      // =========================================================================
+      // PORK (7 recipes per style = 28 Pork recipes)
+      // =========================================================================
+      // Pork + Asian (7)
+      {
+        id: 'pork-asian-1',
+        title: 'Quick Miso-Tonkotsu Ramen',
+        protein: 'Pork',
+        style: 'Asian',
+        cookTime: '12 mins',
+        cubes: { 'master-asian': 24, 'accent-pork-fat': 2, 'accent-sesame-miso': 4 },
+        addIns: 'Ramen noodles, splash of unsweetened soy or oat milk, soft-boiled egg, scallions, sesame seeds, chashu slices.',
+        steps: [
+          'Simmer Asian Umami cubes and Sesame-Miso cubes in ~1.5 cups water until melted.',
+          'Lower heat, whisk in Clean Pork Fat cubes plus a splash of soy/oat milk for creamy body.',
+          'Pour hot broth over cooked ramen noodles and top with chashu, egg, scallions, and sesame seeds.'
+        ]
+      },
+      {
+        id: 'pork-asian-2',
+        title: 'Sticky Orange-Ginger Pork Rice Bowl',
+        protein: 'Pork',
+        style: 'Asian',
+        cookTime: '14 mins',
+        cubes: { 'master-asian': 18, 'accent-citrus-glaze': 6, 'accent-pork-fat': 2 },
+        addIns: 'Cooked white or jasmine rice, frozen broccoli or peas & carrots, optional cornstarch slurry, sesame seeds.',
+        steps: [
+          'Sear sliced or diced pork in Clean Pork Fat until browned.',
+          'Add Asian Umami cubes and Sweet-Heat Citrus-Ginger cubes with a splash of water; simmer until glossy.',
+          'Serve over rice with steamed frozen broccoli or peas & carrots and a sprinkle of sesame seeds.'
+        ]
+      },
+      {
+        id: 'pork-asian-3',
+        title: 'Dan-Dan Style Spicy Pork Noodles',
+        protein: 'Pork',
+        style: 'Asian',
+        cookTime: '13 mins',
+        cubes: { 'master-asian': 18, 'accent-sesame-miso': 6, 'accent-pork-fat': 3 },
+        addIns: 'Lo mein or ramen noodles, ground pork, frozen spinach or bok choy, crushed peanuts or sesame seeds.',
+        steps: [
+          'Brown ground pork in Clean Pork Fat until crisp at the edges.',
+          'Stir in Asian Umami cubes, Sesame-Miso-Chili cubes, and a splash of cooking water/soy milk.',
+          'Toss with hot noodles and wilted greens, finishing with sesame seeds.'
+        ]
+      },
+      {
+        id: 'pork-asian-4',
+        title: 'Ginger-Scallion Pork & Mushroom Stir-Fry',
+        protein: 'Pork',
+        style: 'Asian',
+        cookTime: '12 mins',
+        cubes: { 'master-asian': 18, 'accent-mushroom-bomb': 4, 'accent-pork-fat': 2 },
+        addIns: 'Steamed rice or noodles, sliced pork, frozen mixed veg, fresh ginger/scallions, cornstarch slurry.',
+        steps: [
+          'Sear thinly sliced pork in Clean Pork Fat over high heat.',
+          'Add Asian Umami cubes, Roasted Mushroom-Shallot cubes, and frozen veg; toss until glazed.',
+          'Spoon over rice or noodles and top with scallions.'
+        ]
+      },
+      {
+        id: 'pork-asian-5',
+        title: 'Soy-Glazed Pork Belly Bites over Rice',
+        protein: 'Pork',
+        style: 'Asian',
+        cookTime: '15 mins',
+        cubes: { 'master-asian': 20, 'accent-citrus-glaze': 4, 'accent-sesame-miso': 2 },
+        addIns: 'Steamed jasmine rice, cubed pork belly, soft-boiled egg, scallions, pickled or steamed veg.',
+        steps: [
+          'Render cubed pork belly in a skillet until golden, pouring off excess oil if needed.',
+          'Melt Asian Umami, Sweet-Heat Citrus-Ginger, and Sesame-Miso cubes with a splash of water and reduce to a glaze.',
+          'Serve over rice with a soft-boiled egg and scallions.'
+        ]
+      },
+      {
+        id: 'pork-asian-6',
+        title: 'Savory Pork & Edamame Noodle Bowl',
+        protein: 'Pork',
+        style: 'Asian',
+        cookTime: '11 mins',
+        cubes: { 'master-asian': 22, 'accent-sesame-miso': 3, 'accent-pork-fat': 2 },
+        addIns: 'Udon or ramen noodles, sliced pork tenderloin/chops, frozen shelled edamame, sesame seeds.',
+        steps: [
+          'Simmer Asian Umami and Sesame-Miso cubes in water with frozen edamame until tender.',
+          'Pan-sear pork strips in Clean Pork Fat and slice.',
+          'Combine noodles, broth, edamame, and pork; finish with sesame seeds.'
+        ]
+      },
+      {
+        id: 'pork-asian-7',
+        title: 'Sweet-Savory Pork & Broccoli Skillet',
+        protein: 'Pork',
+        style: 'Asian',
+        cookTime: '13 mins',
+        cubes: { 'master-asian': 18, 'accent-citrus-glaze': 5, 'accent-mushroom-bomb': 2 },
+        addIns: 'Steamed rice, pork slices, frozen broccoli florets, garlic/ginger, sesame seeds.',
+        steps: [
+          'Brown pork slices in a hot skillet and add frozen broccoli with a splash of water.',
+          'Drop in Asian Umami, Sweet-Heat Citrus-Ginger, and Mushroom-Shallot cubes; toss until coated.',
+          'Serve hot over rice.'
+        ]
+      },
+
+      // Pork + Caribbean / Hispanic (7)
+      {
+        id: 'pork-carib-1',
+        title: 'Smoky Citrus Mojo Pulled Pork Bowl',
+        protein: 'Pork',
+        style: 'Caribbean / Hispanic',
+        cookTime: '15 mins',
+        cubes: { 'master-hispanic': 24, 'accent-jalapeno-lime': 6, 'accent-pork-fat': 2 },
+        addIns: 'White or yellow rice, canned black beans, shredded or diced pork, sweet bell peppers, lime wedge.',
+        steps: [
+          'Warm pork in Clean Pork Fat with Hispanic/Citrus Master cubes and Charred Jalapeño-Lime cubes.',
+          'Simmer briefly with a splash of broth or water until aromatic and juicy.',
+          'Serve over rice with black beans, peppers, and fresh lime.'
+        ]
+      },
+      {
+        id: 'pork-carib-2',
+        title: 'Coconut-Chili Braised Pork Skillet',
+        protein: 'Pork',
+        style: 'Caribbean / Hispanic',
+        cookTime: '16 mins',
+        cubes: { 'master-hispanic': 18, 'accent-coconut-lime': 6, 'accent-red-pepper': 4 },
+        addIns: 'Rice or plantains/noodles, diced pork shoulder/chops, frozen corn, cilantro or jalapeño.',
+        steps: [
+          'Brown diced pork in a skillet and add Hispanic/Citrus, Coconut-Lime, and Roasted Red Pepper cubes.',
+          'Simmer gently with a splash of water or stock until rich and slightly thickened.',
+          'Stir in corn and serve over rice.'
+        ]
+      },
+      {
+        id: 'pork-carib-3',
+        title: 'Charred Jalapeño Pork & Black Bean Bowl',
+        protein: 'Pork',
+        style: 'Caribbean / Hispanic',
+        cookTime: '12 mins',
+        cubes: { 'master-hispanic': 18, 'accent-jalapeno-lime': 6, 'accent-red-pepper': 3 },
+        addIns: 'Cooked rice, black beans, pork strips, corn, lime juice, optional yogurt/sour cream.',
+        steps: [
+          'Sauté pork strips and black beans with Hispanic/Citrus, Charred Jalapeño-Lime, and Red Pepper cubes.',
+          'Simmer 4–5 minutes until flavors meld.',
+          'Spoon over rice and top with lime.'
+        ]
+      },
+      {
+        id: 'pork-carib-4',
+        title: 'Tropical Citrus-Glazed Pork Medallions',
+        protein: 'Pork',
+        style: 'Caribbean / Hispanic',
+        cookTime: '14 mins',
+        cubes: { 'master-hispanic': 18, 'accent-citrus-glaze': 6, 'accent-jalapeno-lime': 2 },
+        addIns: 'Jasmine or white rice, pork chops or tenderloin medallions, frozen corn or bell pepper strips.',
+        steps: [
+          'Sear pork medallions in oil until browned and cooked through.',
+          'Melt Hispanic/Citrus, Sweet-Heat Citrus-Ginger, and Jalapeño-Lime cubes in the pan into a glossy sauce.',
+          'Spoon glaze over pork and serve with rice and veg.'
+        ]
+      },
+      {
+        id: 'pork-carib-5',
+        title: 'Spicy Red Pepper & Lime Pork Tacos/Bowls',
+        protein: 'Pork',
+        style: 'Caribbean / Hispanic',
+        cookTime: '12 mins',
+        cubes: { 'master-hispanic': 16, 'accent-red-pepper': 6, 'accent-jalapeno-lime': 5 },
+        addIns: 'Tortillas or rice bowls, ground or shredded pork, onion, cilantro, lime.',
+        steps: [
+          'Cook pork with onion until browned.',
+          'Stir in Hispanic/Citrus, Roasted Red Pepper, and Charred Jalapeño-Lime cubes with a splash of water.',
+          'Simmer until saucy and serve in bowls or tortillas.'
+        ]
+      },
+      {
+        id: 'pork-carib-6',
+        title: 'Creamy Coconut Mojo Pork & Rice',
+        protein: 'Pork',
+        style: 'Caribbean / Hispanic',
+        cookTime: '15 mins',
+        cubes: { 'master-hispanic': 18, 'accent-coconut-lime': 6, 'accent-jalapeno-lime': 4 },
+        addIns: 'Cooked rice, diced pork, bell peppers, black beans, fresh lime.',
+        steps: [
+          'Brown diced pork and peppers in a skillet.',
+          'Add Hispanic/Citrus, Coconut-Lime, and Charred Jalapeño-Lime cubes; simmer until creamy.',
+          'Serve over rice with black beans.'
+        ]
+      },
+      {
+        id: 'pork-carib-7',
+        title: 'Roasted Pepper & Cumin Pork Skillet',
+        protein: 'Pork',
+        style: 'Caribbean / Hispanic',
+        cookTime: '14 mins',
+        cubes: { 'master-hispanic': 20, 'accent-red-pepper': 6, 'accent-pork-fat': 2 },
+        addIns: 'Rice or beans, cubed pork, onion/garlic, fresh lime.',
+        steps: [
+          'Sear pork cubes in Clean Pork Fat until browned.',
+          'Melt Hispanic/Citrus and Roasted Red Pepper cubes in the pan with a splash of water.',
+          'Simmer until rich and serve over rice or beans.'
+        ]
+      },
+
+      // Pork + Cajun / Southern (7)
+      {
+        id: 'pork-cajun-1',
+        title: 'Smoky Pork & Gravy Skillet',
+        protein: 'Pork',
+        style: 'Cajun / Southern',
+        cookTime: '15 mins',
+        cubes: { 'master-mirepoix': 24, 'accent-bacon-fat': 2, 'accent-roux': 4, 'accent-red-pepper': 4 },
+        addIns: 'Rice, mashed potatoes, or biscuits, pork chops/cubes, celery, onion, scallions.',
+        steps: [
+          'Brown pork and diced celery/onion with Smoky Bacon Drippings.',
+          'Stir in Herb-Mirepoix, Roasted Red Pepper, and Blond Roux cubes with water/stock; simmer into gravy.',
+          'Serve over rice, mashed potatoes, or biscuits.'
+        ]
+      },
+      {
+        id: 'pork-cajun-2',
+        title: 'Cajun Pepper-Spiced Pork & Rice',
+        protein: 'Pork',
+        style: 'Cajun / Southern',
+        cookTime: '15 mins',
+        cubes: { 'master-mirepoix': 18, 'accent-red-pepper': 6, 'accent-jalapeno-lime': 4, 'accent-bacon-fat': 2 },
+        addIns: 'Cooked rice, diced pork, celery, bell pepper, onion, green onions.',
+        steps: [
+          'Sauté diced pork, celery, onion, and bell pepper in Smoky Bacon Drippings.',
+          'Melt Herb-Mirepoix, Roasted Red Pepper, and Charred Jalapeño-Lime cubes into the pan.',
+          'Simmer until thick and spoon over rice.'
+        ]
+      },
+      {
+        id: 'pork-cajun-3',
+        title: 'Bayou Pork & White Bean Stew',
+        protein: 'Pork',
+        style: 'Cajun / Southern',
+        cookTime: '15 mins',
+        cubes: { 'master-mirepoix': 22, 'accent-bacon-fat': 3, 'accent-roux': 3, 'accent-jalapeno-lime': 3 },
+        addIns: 'Canned white/kidney/black beans, diced pork or sausage, rice, celery & onion.',
+        steps: [
+          'Warm pork and beans with Smoky Bacon Drippings in a pot.',
+          'Add Herb-Mirepoix, Blond Roux, and Charred Jalapeño-Lime cubes plus water/stock; simmer until hearty.',
+          'Serve alongside or over steamed rice.'
+        ]
+      },
+      {
+        id: 'pork-cajun-4',
+        title: 'Smoky Red-Pepper Pork Chop Gravy',
+        protein: 'Pork',
+        style: 'Cajun / Southern',
+        cookTime: '14 mins',
+        cubes: { 'master-mirepoix': 18, 'accent-red-pepper': 6, 'accent-roux': 4, 'accent-herb-butter': 2 },
+        addIns: 'Pork chops, mashed potatoes or rice, frozen greens or broccoli.',
+        steps: [
+          'Sear pork chops until browned and set aside.',
+          'Whisk Herb-Mirepoix, Roasted Red Pepper, Blond Roux, and Garlic-Herb Butter cubes with a splash of broth into pan drippings.',
+          'Return chops to coat in gravy and serve with sides.'
+        ]
+      },
+      {
+        id: 'pork-cajun-5',
+        title: 'Cajun Pork & Corn Skillet',
+        protein: 'Pork',
+        style: 'Cajun / Southern',
+        cookTime: '13 mins',
+        cubes: { 'master-mirepoix': 18, 'accent-bacon-fat': 2, 'accent-red-pepper': 5, 'accent-jalapeno-lime': 3 },
+        addIns: 'Pork cubes or strips, frozen corn, rice, green onions.',
+        steps: [
+          'Brown pork in Smoky Bacon Drippings.',
+          'Add Herb-Mirepoix, Roasted Red Pepper, and Jalapeño-Lime cubes with frozen corn and a splash of water.',
+          'Simmer until glossy and serve.'
+        ]
+      },
+      {
+        id: 'pork-cajun-6',
+        title: 'Creole-Style Pork & Mushroom Gravy',
+        protein: 'Pork',
+        style: 'Cajun / Southern',
+        cookTime: '15 mins',
+        cubes: { 'master-mirepoix': 20, 'accent-mushroom-bomb': 4, 'accent-red-pepper': 4, 'accent-roux': 3 },
+        addIns: 'Pork tenderloin or chops, rice or grits/potatoes, onion & celery.',
+        steps: [
+          'Brown pork and aromatics, then add Herb-Mirepoix, Mushroom-Shallot, Red Pepper, and Blond Roux cubes.',
+          'Simmer with a splash of stock until gravy thickens.',
+          'Serve over rice or potatoes.'
+        ]
+      },
+      {
+        id: 'pork-cajun-7',
+        title: 'Spicy Bacon-Fat Pork & Greens Bowl',
+        protein: 'Pork',
+        style: 'Cajun / Southern',
+        cookTime: '12 mins',
+        cubes: { 'master-mirepoix': 18, 'accent-bacon-fat': 3, 'accent-jalapeno-lime': 4 },
+        addIns: 'Frozen spinach or kale, diced pork, rice or cornbread/biscuit.',
+        steps: [
+          'Sauté diced pork in Smoky Bacon Drippings.',
+          'Stir in Herb-Mirepoix and Charred Jalapeño-Lime cubes with frozen greens until tender.',
+          'Serve hot over rice.'
+        ]
+      },
+
+      // Pork + American / Comfort (7)
+      {
+        id: 'pork-amer-1',
+        title: 'Garlic-Herb Pork & Mushroom Pan Sauce',
+        protein: 'Pork',
+        style: 'American / Comfort',
+        cookTime: '14 mins',
+        cubes: { 'master-mirepoix': 18, 'accent-mushroom-bomb': 6, 'accent-herb-butter': 3, 'accent-roux': 2 },
+        addIns: 'Egg noodles or rice, pork chops or tenderloin, frozen peas & carrots or broccoli.',
+        steps: [
+          'Sear pork in a skillet until cooked through and rest briefly.',
+          'Melt Herb-Mirepoix, Mushroom-Shallot, Blond Roux, and Garlic-Herb Butter cubes with a splash of stock.',
+          'Spoon sauce over pork and serve with noodles and veg.'
+        ]
+      },
+      {
+        id: 'pork-amer-2',
+        title: 'Herb-Butter Pork Chops & Mashed/Veg',
+        protein: 'Pork',
+        style: 'American / Comfort',
+        cookTime: '13 mins',
+        cubes: { 'master-mirepoix': 16, 'accent-herb-butter': 5, 'accent-roux': 2 },
+        addIns: 'Pork chops, potatoes or rice, frozen broccoli or green veg.',
+        steps: [
+          'Sear pork chops until golden.',
+          'Melt Herb-Mirepoix, Garlic-Herb Butter, and Blond Roux cubes in the skillet with a splash of liquid.',
+          'Top chops with pan sauce alongside steamed veg.'
+        ]
+      },
+      {
+        id: 'pork-amer-3',
+        title: 'Creamy Pork & Egg Noodle Skillet',
+        protein: 'Pork',
+        style: 'American / Comfort',
+        cookTime: '15 mins',
+        cubes: { 'master-mirepoix': 20, 'accent-roux': 4, 'accent-herb-butter': 3, 'accent-mushroom-bomb': 3 },
+        addIns: 'Egg noodles, diced pork, frozen peas, splash of milk or Greek yogurt off heat.',
+        steps: [
+          'Brown diced pork and stir in Herb-Mirepoix, Blond Roux, and Mushroom-Shallot cubes with water/stock.',
+          'Simmer until thickened, add frozen peas, and finish off heat with Garlic-Herb Butter and a splash of milk/yogurt.',
+          'Toss with cooked egg noodles.'
+        ]
+      },
+      {
+        id: 'pork-amer-4',
+        title: 'Rosemary-Thyme Pork & Roasted Pepper Skillet',
+        protein: 'Pork',
+        style: 'American / Comfort',
+        cookTime: '14 mins',
+        cubes: { 'master-mirepoix': 18, 'accent-herb-butter': 4, 'accent-red-pepper': 4 },
+        addIns: 'Pork tenderloin or chops, rice or potatoes, frozen broccoli.',
+        steps: [
+          'Sear pork in a skillet and set aside.',
+          'Melt Herb-Mirepoix, Garlic-Herb Butter, and Roasted Red Pepper cubes into a savory pan sauce.',
+          'Serve over pork with sides.'
+        ]
+      },
+      {
+        id: 'pork-amer-5',
+        title: 'Comforting Pork & Vegetable Soup',
+        protein: 'Pork',
+        style: 'American / Comfort',
+        cookTime: '15 mins',
+        cubes: { 'master-mirepoix': 24, 'accent-herb-butter': 2, 'accent-mushroom-bomb': 2 },
+        addIns: 'Diced pork, frozen peas & carrots or corn, pasta/noodles or potatoes.',
+        steps: [
+          'Simmer Herb-Mirepoix cubes and Mushroom-Shallot cubes in water/stock.',
+          'Add diced pork and frozen vegetables until cooked through.',
+          'Finish with Garlic-Herb Butter cubes and serve warm.'
+        ]
+      },
+      {
+        id: 'pork-amer-6',
+        title: 'Lemon-Herb Pork & Caper Skillet',
+        protein: 'Pork',
+        style: 'American / Comfort',
+        cookTime: '13 mins',
+        cubes: { 'master-mirepoix': 16, 'accent-lemon-caper-wine': 5, 'accent-herb-butter': 3 },
+        addIns: 'Thin pork cutlets or chops, rice or pasta, frozen broccoli or spinach.',
+        steps: [
+          'Pan-sear thin pork cutlets until golden and remove to a plate.',
+          'Melt Herb-Mirepoix, Lemon-Caper-Wine, and Garlic-Herb Butter cubes in the pan.',
+          'Spoon bright herb-caper sauce over pork and serve.'
+        ]
+      },
+      {
+        id: 'pork-amer-7',
+        title: 'Savory Pork & Pea Rice Pilaf',
+        protein: 'Pork',
+        style: 'American / Comfort',
+        cookTime: '14 mins',
+        cubes: { 'master-mirepoix': 20, 'accent-herb-butter': 3, 'accent-roux': 2 },
+        addIns: 'Cooked rice, diced pork, frozen peas, onion/garlic.',
+        steps: [
+          'Sauté diced pork and onion, then add Herb-Mirepoix and Blond Roux cubes with a splash of broth.',
+          'Stir in rice and frozen peas until hot and lightly sauced.',
+          'Finish with Garlic-Herb Butter cubes.'
+        ]
+      },
+
+      // =========================================================================
+      // CHICKEN (7 recipes per style = 28 Chicken recipes)
+      // =========================================================================
+      // Chicken + Asian (7)
+      {
+        id: 'chk-asian-1',
+        title: 'Spicy Sesame-Miso Chicken Noodles',
+        protein: 'Chicken',
+        style: 'Asian',
+        cookTime: '12 mins',
+        cubes: { 'master-asian': 18, 'accent-sesame-miso': 6, 'accent-pork-fat': 2 },
+        addIns: 'Lo mein or ramen noodles, shredded or diced chicken, frozen edamame, carrots, sesame seeds.',
+        steps: [
+          'Warm chicken and frozen edamame with Asian Umami, Sesame-Miso-Chili, and Clean Pork Fat cubes plus a splash of water.',
+          'Toss with cooked noodles until glossy and well-coated.',
+          'Top with sesame seeds and scallions.'
+        ]
+      },
+      {
+        id: 'chk-asian-2',
+        title: 'Coconut Lemongrass Chicken Soup',
+        protein: 'Chicken',
+        style: 'Asian',
+        cookTime: '14 mins',
+        cubes: { 'master-asian': 24, 'accent-coconut-lime': 8, 'accent-jalapeno-lime': 2 },
+        addIns: 'Rice noodles or jasmine rice, shredded/sliced chicken, frozen spinach, fresh lime.',
+        steps: [
+          'Simmer Asian Umami cubes and Coconut-Lime cubes in water/stock until fragrant.',
+          'Add chicken and frozen spinach until cooked and tender, then finish with Charred Jalapeño-Lime and lime juice.',
+          'Serve over rice or noodles.'
+        ]
+      },
+      {
+        id: 'chk-asian-3',
+        title: 'Orange-Ginger Glazed Chicken & Broccoli',
+        protein: 'Chicken',
+        style: 'Asian',
+        cookTime: '14 mins',
+        cubes: { 'master-asian': 18, 'accent-citrus-glaze': 6, 'accent-pork-fat': 2 },
+        addIns: 'White or jasmine rice, chicken thighs/breast bites, frozen broccoli, sesame seeds.',
+        steps: [
+          'Sear chicken bites in Clean Pork Fat until browned.',
+          'Add Asian Umami and Sweet-Heat Citrus-Ginger cubes with a splash of water and broccoli; simmer until sticky.',
+          'Serve over rice with sesame seeds.'
+        ]
+      },
+      {
+        id: 'chk-asian-4',
+        title: 'Chicken & Mushroom Ramen Bowl',
+        protein: 'Chicken',
+        style: 'Asian',
+        cookTime: '13 mins',
+        cubes: { 'master-asian': 24, 'accent-mushroom-bomb': 4, 'accent-sesame-miso': 2 },
+        addIns: 'Ramen noodles, sliced/shredded chicken, soft-boiled egg, scallions, frozen spinach.',
+        steps: [
+          'Melt Asian Umami, Roasted Mushroom-Shallot, and Sesame-Miso cubes in hot water/broth.',
+          'Add chicken and spinach until warmed through.',
+          'Pour over ramen noodles and top with egg and scallions.'
+        ]
+      },
+      {
+        id: 'chk-asian-5',
+        title: 'Sesame-Ginger Chicken Fried Rice',
+        protein: 'Chicken',
+        style: 'Asian',
+        cookTime: '12 mins',
+        cubes: { 'master-asian': 14, 'accent-citrus-glaze': 3, 'accent-pork-fat': 3 },
+        addIns: 'Cold leftover rice, diced chicken, scrambled eggs, frozen peas & carrots, scallions.',
+        steps: [
+          'Scramble eggs and sear diced chicken in Clean Pork Fat.',
+          'Add cold rice, frozen peas & carrots, Asian Umami cubes, and Sweet-Heat Citrus-Ginger cubes; toss over medium-high heat.',
+          'Finish with scallions and sesame seeds.'
+        ]
+      },
+      {
+        id: 'chk-asian-6',
+        title: 'Chili-Garlic Chicken & Edamame Bowl',
+        protein: 'Chicken',
+        style: 'Asian',
+        cookTime: '12 mins',
+        cubes: { 'master-asian': 18, 'accent-sesame-miso': 5, 'accent-jalapeno-lime': 2 },
+        addIns: 'Rice or noodles, diced chicken, frozen edamame, sesame seeds.',
+        steps: [
+          'Sauté chicken and edamame with Asian Umami, Sesame-Miso-Chili, and Jalapeño-Lime cubes.',
+          'Add a splash of water to create a light sauce.',
+          'Serve over rice or noodles.'
+        ]
+      },
+      {
+        id: 'chk-asian-7',
+        title: 'Savory Chicken & Veg Noodle Stir-Fry',
+        protein: 'Chicken',
+        style: 'Asian',
+        cookTime: '12 mins',
+        cubes: { 'master-asian': 20, 'accent-mushroom-bomb': 3, 'accent-pork-fat': 2 },
+        addIns: 'Noodles of choice, sliced chicken, frozen vegetable medley, sesame oil/seeds.',
+        steps: [
+          'Sear chicken and frozen veg in Clean Pork Fat.',
+          'Melt Asian Umami and Mushroom-Shallot cubes into the pan and toss with noodles.',
+          'Serve hot.'
+        ]
+      },
+
+      // Chicken + Caribbean / Hispanic (7)
+      {
+        id: 'chk-carib-1',
+        title: 'Charred Jalapeño & Coconut Chicken Bowl',
+        protein: 'Chicken',
+        style: 'Caribbean / Hispanic',
+        cookTime: '14 mins',
+        cubes: { 'master-hispanic': 18, 'accent-jalapeno-lime': 6, 'accent-coconut-lime': 6 },
+        addIns: 'Rice, black beans or chickpeas, diced/shredded chicken, sweet bell peppers, lime.',
+        steps: [
+          'Sauté chicken and bell peppers, then add Hispanic/Citrus, Charred Jalapeño-Lime, and Coconut-Lime cubes.',
+          'Simmer gently until creamy and zesty.',
+          'Serve over rice with black beans or chickpeas.'
+        ]
+      },
+      {
+        id: 'chk-carib-2',
+        title: 'Sweet-Heat Citrus Glazed Chicken',
+        protein: 'Chicken',
+        style: 'Caribbean / Hispanic',
+        cookTime: '14 mins',
+        cubes: { 'master-hispanic': 18, 'accent-citrus-glaze': 6, 'accent-herb-butter': 2 },
+        addIns: 'Jasmine rice, chicken thighs or breasts, frozen corn, sliced jalapeño.',
+        steps: [
+          'Sear chicken until browned and cooked through.',
+          'Melt Hispanic/Citrus, Sweet-Heat Citrus-Ginger, and Garlic-Herb Butter cubes into a sticky glaze.',
+          'Coat chicken and serve with rice and corn.'
+        ]
+      },
+      {
+        id: 'chk-carib-3',
+        title: 'Smoky Red-Pepper Chicken & Rice Bowl',
+        protein: 'Chicken',
+        style: 'Caribbean / Hispanic',
+        cookTime: '14 mins',
+        cubes: { 'master-hispanic': 18, 'accent-red-pepper': 6, 'accent-jalapeno-lime': 4 },
+        addIns: 'Cooked rice, shredded or diced chicken, black beans, bell pepper.',
+        steps: [
+          'Warm chicken and bell pepper with Hispanic/Citrus, Roasted Red Pepper, and Jalapeño-Lime cubes.',
+          'Simmer with a splash of stock/water until saucy.',
+          'Spoon over rice and beans.'
+        ]
+      },
+      {
+        id: 'chk-carib-4',
+        title: 'Lime-Cilantro Chicken & Corn Skillet',
+        protein: 'Chicken',
+        style: 'Caribbean / Hispanic',
+        cookTime: '12 mins',
+        cubes: { 'master-hispanic': 18, 'accent-jalapeno-lime': 7, 'accent-coconut-lime': 3 },
+        addIns: 'Diced chicken, frozen corn, rice or tortillas, fresh lime.',
+        steps: [
+          'Cook diced chicken with frozen corn in a skillet.',
+          'Stir in Hispanic/Citrus, Charred Jalapeño-Lime, and Coconut-Lime cubes.',
+          'Simmer 3–4 minutes and finish with lime.'
+        ]
+      },
+      {
+        id: 'chk-carib-5',
+        title: 'Caribbean Coconut Chicken Stew',
+        protein: 'Chicken',
+        style: 'Caribbean / Hispanic',
+        cookTime: '16 mins',
+        cubes: { 'master-hispanic': 22, 'accent-coconut-lime': 8, 'accent-red-pepper': 3 },
+        addIns: 'Chicken thighs/breasts, chickpeas or beans, rice, bell pepper & onion.',
+        steps: [
+          'Brown chicken and aromatics, then add Hispanic/Citrus, Coconut-Lime, and Red Pepper cubes with water/stock.',
+          'Simmer gently until tender and rich.',
+          'Serve over rice.'
+        ]
+      },
+      {
+        id: 'chk-carib-6',
+        title: 'Spiced Citrus Chicken & Black Bean Burrito Bowl',
+        protein: 'Chicken',
+        style: 'Caribbean / Hispanic',
+        cookTime: '13 mins',
+        cubes: { 'master-hispanic': 18, 'accent-jalapeno-lime': 5, 'accent-citrus-glaze': 3 },
+        addIns: 'Rice, black beans, chicken, corn, optional yogurt/sour cream.',
+        steps: [
+          'Cook chicken and warm black beans and corn.',
+          'Toss with melted Hispanic/Citrus, Jalapeño-Lime, and Sweet-Heat Citrus-Ginger cubes.',
+          'Assemble bowls and serve.'
+        ]
+      },
+      {
+        id: 'chk-carib-7',
+        title: 'Roasted Pepper & Coconut Chicken Skillet',
+        protein: 'Chicken',
+        style: 'Caribbean / Hispanic',
+        cookTime: '14 mins',
+        cubes: { 'master-hispanic': 16, 'accent-red-pepper': 6, 'accent-coconut-lime': 6 },
+        addIns: 'Chicken, rice or noodles, frozen spinach or bell peppers.',
+        steps: [
+          'Sear chicken in oil and add Hispanic/Citrus, Roasted Red Pepper, and Coconut-Lime cubes.',
+          'Simmer until velvety and add greens at the end.',
+          'Serve hot.'
+        ]
+      },
+
+      // Chicken + Cajun / Southern (7)
+      {
+        id: 'chk-cajun-1',
+        title: 'Cajun Roasted-Pepper Cream Chicken',
+        protein: 'Chicken',
+        style: 'Cajun / Southern',
+        cookTime: '15 mins',
+        cubes: { 'master-mirepoix': 18, 'accent-red-pepper': 6, 'accent-jalapeno-lime': 4, 'accent-roux': 3 },
+        addIns: 'Pasta or rice, chicken breast/thighs, splash of milk/cream or coconut reduction, frozen spinach.',
+        steps: [
+          'Sear chicken until browned and set aside.',
+          'Melt Herb-Mirepoix, Roasted Red Pepper, Jalapeño-Lime, and Blond Roux cubes with a splash of broth/milk.',
+          'Stir in spinach and return chicken to coat.'
+        ]
+      },
+      {
+        id: 'chk-cajun-2',
+        title: 'Smoky Bacon-Fat Chicken & Rice',
+        protein: 'Chicken',
+        style: 'Cajun / Southern',
+        cookTime: '15 mins',
+        cubes: { 'master-mirepoix': 20, 'accent-bacon-fat': 3, 'accent-red-pepper': 5, 'accent-jalapeno-lime': 3 },
+        addIns: 'Cooked rice, diced chicken, celery, onion, bell pepper.',
+        steps: [
+          'Sauté diced chicken, celery, onion, and bell pepper in Smoky Bacon Drippings.',
+          'Melt Herb-Mirepoix, Roasted Red Pepper, and Jalapeño-Lime cubes into the pan.',
+          'Simmer with a splash of stock and serve over rice.'
+        ]
+      },
+      {
+        id: 'chk-cajun-3',
+        title: 'Cajun Chicken & Gravy over Rice/Biscuits',
+        protein: 'Chicken',
+        style: 'Cajun / Southern',
+        cookTime: '15 mins',
+        cubes: { 'master-mirepoix': 22, 'accent-roux': 4, 'accent-bacon-fat': 2, 'accent-red-pepper': 4 },
+        addIns: 'Chicken, rice or biscuits/potatoes, celery & onion.',
+        steps: [
+          'Brown chicken and aromatics with Smoky Bacon Drippings.',
+          'Add Herb-Mirepoix, Blond Roux, and Roasted Red Pepper cubes with water/stock; simmer into gravy.',
+          'Serve over rice or biscuits.'
+        ]
+      },
+      {
+        id: 'chk-cajun-4',
+        title: 'Spicy Cajun Chicken & Corn Skillet',
+        protein: 'Chicken',
+        style: 'Cajun / Southern',
+        cookTime: '13 mins',
+        cubes: { 'master-mirepoix': 18, 'accent-jalapeno-lime': 5, 'accent-red-pepper': 4, 'accent-herb-butter': 2 },
+        addIns: 'Diced chicken, frozen corn, rice or pasta.',
+        steps: [
+          'Cook chicken and frozen corn in a skillet.',
+          'Melt Herb-Mirepoix, Jalapeño-Lime, Red Pepper, and Garlic-Herb Butter cubes together.',
+          'Simmer briefly and serve.'
+        ]
+      },
+      {
+        id: 'chk-cajun-5',
+        title: 'Southern Chicken & White Bean Bowl',
+        protein: 'Chicken',
+        style: 'Cajun / Southern',
+        cookTime: '14 mins',
+        cubes: { 'master-mirepoix': 20, 'accent-bacon-fat': 2, 'accent-roux': 3, 'accent-jalapeno-lime': 3 },
+        addIns: 'Canned white/kidney beans, chicken, rice, celery & onion.',
+        steps: [
+          'Warm chicken and beans with Smoky Bacon Drippings.',
+          'Add Herb-Mirepoix, Blond Roux, and Jalapeño-Lime cubes with a splash of broth; simmer until thick.',
+          'Serve with rice.'
+        ]
+      },
+      {
+        id: 'chk-cajun-6',
+        title: 'Blackened-Style Chicken & Pepper Sauce',
+        protein: 'Chicken',
+        style: 'Cajun / Southern',
+        cookTime: '14 mins',
+        cubes: { 'master-mirepoix': 16, 'accent-red-pepper': 7, 'accent-herb-butter': 3, 'accent-jalapeno-lime': 2 },
+        addIns: 'Chicken breasts/thighs, rice or potatoes, frozen broccoli.',
+        steps: [
+          'Sear seasoned chicken until well-browned.',
+          'Melt Herb-Mirepoix, Roasted Red Pepper, Garlic-Herb Butter, and Jalapeño-Lime cubes into a pan sauce.',
+          'Spoon over chicken and serve with sides.'
+        ]
+      },
+      {
+        id: 'chk-cajun-7',
+        title: 'Cajun Mushroom & Chicken Skillet',
+        protein: 'Chicken',
+        style: 'Cajun / Southern',
+        cookTime: '14 mins',
+        cubes: { 'master-mirepoix': 18, 'accent-mushroom-bomb': 5, 'accent-red-pepper': 4, 'accent-roux': 2 },
+        addIns: 'Chicken, rice or noodles, frozen spinach.',
+        steps: [
+          'Brown chicken and stir in Herb-Mirepoix, Mushroom-Shallot, Red Pepper, and Blond Roux cubes.',
+          'Simmer with a splash of stock and fold in spinach.',
+          'Serve hot.'
+        ]
+      },
+
+      // Chicken + American / Comfort (7)
+      {
+        id: 'chk-amer-1',
+        title: 'Classic Chicken & Dumplings / Velouté',
+        protein: 'Chicken',
+        style: 'American / Comfort',
+        cookTime: '16 mins',
+        cubes: { 'master-mirepoix': 24, 'accent-herb-butter': 4, 'accent-roux': 4 },
+        addIns: 'Biscuit dough/dumplings or egg noodles, shredded/diced chicken, frozen peas & carrots.',
+        steps: [
+          'Simmer Herb-Mirepoix, Blond Roux, and Garlic-Herb Butter cubes in water/stock until velvety.',
+          'Add chicken and frozen peas & carrots.',
+          'Drop in biscuit/dumpling pieces or noodles and simmer until cooked through.'
+        ]
+      },
+      {
+        id: 'chk-amer-2',
+        title: 'Garlic-Herb Butter Chicken & Broccoli',
+        protein: 'Chicken',
+        style: 'American / Comfort',
+        cookTime: '13 mins',
+        cubes: { 'master-mirepoix': 16, 'accent-herb-butter': 5, 'accent-roux': 2 },
+        addIns: 'Chicken, frozen broccoli florets, rice or potatoes.',
+        steps: [
+          'Sear chicken until cooked through and steam frozen broccoli.',
+          'Melt Herb-Mirepoix, Garlic-Herb Butter, and Blond Roux cubes with a splash of broth into a light gravy.',
+          'Serve over chicken and broccoli.'
+        ]
+      },
+      {
+        id: 'chk-amer-3',
+        title: 'Chicken & Mushroom Herb Gravy',
+        protein: 'Chicken',
+        style: 'American / Comfort',
+        cookTime: '14 mins',
+        cubes: { 'master-mirepoix': 18, 'accent-mushroom-bomb': 6, 'accent-herb-butter': 3, 'accent-roux': 3 },
+        addIns: 'Chicken, mashed potatoes or egg noodles, frozen peas.',
+        steps: [
+          'Brown chicken and melt Herb-Mirepoix, Mushroom-Shallot, Blond Roux, and Garlic-Herb Butter cubes with a splash of stock.',
+          'Simmer until rich and glossy.',
+          'Serve over potatoes or noodles with peas.'
+        ]
+      },
+      {
+        id: 'chk-amer-4',
+        title: 'Lemon-Caper Chicken Piccata Skillet',
+        protein: 'Chicken',
+        style: 'American / Comfort',
+        cookTime: '13 mins',
+        cubes: { 'master-mirepoix': 16, 'accent-lemon-caper-wine': 6, 'accent-herb-butter': 3 },
+        addIns: 'Thin chicken cutlets, pasta or rice, frozen broccoli or spinach, lemon wedge.',
+        steps: [
+          'Sear thin chicken cutlets until golden and set aside.',
+          'Melt Herb-Mirepoix, Lemon-Caper-Wine, and Garlic-Herb Butter cubes in the skillet and reduce slightly.',
+          'Return chicken to coat and serve.'
+        ]
+      },
+      {
+        id: 'chk-amer-5',
+        title: 'Creamy Chicken & Noodle Comfort Bowl',
+        protein: 'Chicken',
+        style: 'American / Comfort',
+        cookTime: '14 mins',
+        cubes: { 'master-mirepoix': 20, 'accent-roux': 4, 'accent-herb-butter': 3 },
+        addIns: 'Egg noodles or pasta, shredded chicken, frozen peas & carrots, splash of milk/yogurt.',
+        steps: [
+          'Simmer Herb-Mirepoix, Blond Roux, and Garlic-Herb Butter cubes in water/stock.',
+          'Add chicken, frozen peas & carrots, and cooked noodles; finish with a splash of milk/yogurt.',
+          'Stir until creamy and serve.'
+        ]
+      },
+      {
+        id: 'chk-amer-6',
+        title: 'Herb-Roasted Chicken & Red Pepper Pan Sauce',
+        protein: 'Chicken',
+        style: 'American / Comfort',
+        cookTime: '14 mins',
+        cubes: { 'master-mirepoix': 18, 'accent-herb-butter': 4, 'accent-red-pepper': 4 },
+        addIns: 'Chicken, rice or potatoes, frozen green veg.',
+        steps: [
+          'Sear chicken until browned.',
+          'Melt Herb-Mirepoix, Garlic-Herb Butter, and Roasted Red Pepper cubes into a savory pan sauce.',
+          'Spoon over chicken and serve.'
+        ]
+      },
+      {
+        id: 'chk-amer-7',
+        title: 'Homestyle Chicken & Veg Soup',
+        protein: 'Chicken',
+        style: 'American / Comfort',
+        cookTime: '14 mins',
+        cubes: { 'master-mirepoix': 24, 'accent-herb-butter': 2, 'accent-roux': 2 },
+        addIns: 'Shredded/diced chicken, frozen peas & carrots or corn, noodles or rice.',
+        steps: [
+          'Simmer Herb-Mirepoix and Blond Roux cubes in water/stock.',
+          'Add chicken and frozen vegetables until tender.',
+          'Finish with Garlic-Herb Butter cubes and serve warm.'
+        ]
+      },
+
+      // =========================================================================
+      // SEAFOOD (7 recipes per style = 28 Seafood recipes)
+      // =========================================================================
+      // Seafood + Asian (7)
+      {
+        id: 'sea-asian-1',
+        title: 'Spicy Seafood Miso Noodle Soup',
+        protein: 'Seafood',
+        style: 'Asian',
+        cookTime: '12 mins',
+        cubes: { 'master-seafood': 18, 'master-asian': 12, 'accent-sesame-miso': 4, 'accent-pork-fat': 2 },
+        addIns: 'Ramen or udon noodles, shrimp/fish/scallops, frozen spinach, soft-boiled egg, scallions.',
+        steps: [
+          'Simmer Seafood Umami, Asian Umami, Sesame-Miso-Chili, and Clean Pork Fat cubes in water/broth.',
+          'Poach shrimp or fish in the hot broth for 2–4 minutes until just cooked.',
+          'Serve over noodles with spinach, egg, and scallions.'
+        ]
+      },
+      {
+        id: 'sea-asian-2',
+        title: 'Sticky Orange-Chili Glazed Shrimp',
+        protein: 'Seafood',
+        style: 'Asian',
+        cookTime: '11 mins',
+        cubes: { 'master-seafood': 18, 'accent-citrus-glaze': 6, 'accent-sesame-miso': 2 },
+        addIns: 'White or jasmine rice, peeled shrimp, frozen broccoli, sesame seeds.',
+        steps: [
+          'Sear shrimp in oil for 1–2 minutes per side until pink and set aside.',
+          'Melt Seafood Umami, Sweet-Heat Citrus-Ginger, and Sesame-Miso cubes with a splash of water until glossy.',
+          'Toss shrimp and steamed broccoli in the glaze and serve over rice.'
+        ]
+      },
+      {
+        id: 'sea-asian-3',
+        title: 'Coconut-Ginger Shrimp Noodle Bowl',
+        protein: 'Seafood',
+        style: 'Asian',
+        cookTime: '12 mins',
+        cubes: { 'master-seafood': 18, 'accent-coconut-lime': 7, 'accent-asian-placeholder': 0, 'master-asian': 8 },
+        addIns: 'Rice or ramen noodles, shrimp or white fish, frozen spinach or edamame, fresh lime.',
+        steps: [
+          'Simmer Seafood Umami, Asian Umami, and Coconut-Lime cubes with a splash of water/broth.',
+          'Add shrimp and frozen greens until shrimp turn opaque.',
+          'Serve over noodles with a squeeze of lime.'
+        ]
+      },
+      {
+        id: 'sea-asian-4',
+        title: 'Garlic-Sesame Shrimp & Broccoli Stir-Fry',
+        protein: 'Seafood',
+        style: 'Asian',
+        cookTime: '11 mins',
+        cubes: { 'master-seafood': 16, 'master-asian': 10, 'accent-pork-fat': 2, 'accent-sesame-miso': 3 },
+        addIns: 'Steamed rice, shrimp, frozen broccoli florets, sesame seeds.',
+        steps: [
+          'Quick-sear shrimp and add frozen broccoli with a splash of water.',
+          'Melt Seafood Umami, Asian Umami, Sesame-Miso, and Clean Pork Fat cubes into a savory glaze.',
+          'Serve over rice with sesame seeds.'
+        ]
+      },
+      {
+        id: 'sea-asian-5',
+        title: 'Umami Fish & Mushroom Broth Bowl',
+        protein: 'Seafood',
+        style: 'Asian',
+        cookTime: '12 mins',
+        cubes: { 'master-seafood': 22, 'accent-mushroom-bomb': 4, 'master-asian': 6 },
+        addIns: 'White fish fillets or scallops, noodles or rice, scallions, frozen spinach.',
+        steps: [
+          'Simmer Seafood Umami, Asian Umami, and Roasted Mushroom-Shallot cubes in broth/water.',
+          'Gently poach fish or scallops until flaky, adding spinach at the end.',
+          'Serve over noodles or rice.'
+        ]
+      },
+      {
+        id: 'sea-asian-6',
+        title: 'Sweet-Savory Glazed Scallops or Fish',
+        protein: 'Seafood',
+        style: 'Asian',
+        cookTime: '11 mins',
+        cubes: { 'master-seafood': 16, 'accent-citrus-glaze': 6, 'accent-herb-butter': 2 },
+        addIns: 'Scallops or firm fish, rice or steamed veg, sesame seeds.',
+        steps: [
+          'Sear scallops or fish until golden on both sides.',
+          'Melt Seafood Umami, Sweet-Heat Citrus-Ginger, and Garlic-Herb Butter cubes into a quick glaze.',
+          'Spoon over seafood and serve with rice.'
+        ]
+      },
+      {
+        id: 'sea-asian-7',
+        title: 'Shrimp Fried Rice with Umami Kick',
+        protein: 'Seafood',
+        style: 'Asian',
+        cookTime: '11 mins',
+        cubes: { 'master-seafood': 12, 'master-asian': 10, 'accent-sesame-miso': 3, 'accent-pork-fat': 2 },
+        addIns: 'Cold leftover rice, diced/peeled shrimp, scrambled eggs, frozen peas & carrots, scallions.',
+        steps: [
+          'Cook shrimp and scramble eggs in Clean Pork Fat.',
+          'Toss in rice, peas & carrots, Seafood Umami, Asian Umami, and Sesame-Miso cubes.',
+          'Finish with scallions.'
+        ]
+      },
+
+      // Seafood + Caribbean / Hispanic (7)
+      {
+        id: 'sea-carib-1',
+        title: 'Caribbean Coconut-Lime Shrimp Curry',
+        protein: 'Seafood',
+        style: 'Caribbean / Hispanic',
+        cookTime: '13 mins',
+        cubes: { 'master-seafood': 18, 'accent-coconut-lime': 8, 'accent-jalapeno-lime': 4 },
+        addIns: 'Jasmine rice, shrimp, sweet bell peppers, chickpeas, fresh lime.',
+        steps: [
+          'Sauté bell peppers and shrimp briefly in oil.',
+          'Melt Seafood Umami, Coconut-Lime, and Charred Jalapeño-Lime cubes with a splash of water/broth; simmer 3–4 minutes until shrimp are cooked.',
+          'Serve over rice with lime.'
+        ]
+      },
+      {
+        id: 'sea-carib-2',
+        title: 'Charred Jalapeño & Lime Fish Tacos/Bowls',
+        protein: 'Seafood',
+        style: 'Caribbean / Hispanic',
+        cookTime: '12 mins',
+        cubes: { 'master-seafood': 16, 'accent-jalapeno-lime': 7, 'accent-red-pepper': 3 },
+        addIns: 'White fish or shrimp, rice or tortillas, black beans or corn, lime.',
+        steps: [
+          'Pan-sear fish or shrimp until cooked through.',
+          'Melt Seafood Umami, Charred Jalapeño-Lime, and Roasted Red Pepper cubes into a zesty sauce.',
+          'Serve over rice or in tortillas with lime.'
+        ]
+      },
+      {
+        id: 'sea-carib-3',
+        title: 'Tropical Citrus-Chili Shrimp Skillet',
+        protein: 'Seafood',
+        style: 'Caribbean / Hispanic',
+        cookTime: '12 mins',
+        cubes: { 'master-seafood': 18, 'accent-citrus-glaze': 5, 'accent-jalapeno-lime': 4 },
+        addIns: 'Shrimp, rice or beans, frozen corn, fresh lime.',
+        steps: [
+          'Sear shrimp until pink and set aside.',
+          'Melt Seafood Umami, Sweet-Heat Citrus-Ginger, and Jalapeño-Lime cubes into a bright glaze.',
+          'Toss shrimp and corn in the sauce and serve over rice.'
+        ]
+      },
+      {
+        id: 'sea-carib-4',
+        title: 'Coconut Red-Pepper Seafood Stew',
+        protein: 'Seafood',
+        style: 'Caribbean / Hispanic',
+        cookTime: '15 mins',
+        cubes: { 'master-seafood': 20, 'accent-coconut-lime': 7, 'accent-red-pepper': 5 },
+        addIns: 'Shrimp, fish, or crab, rice or crusty bread/noodles, bell pepper.',
+        steps: [
+          'Simmer Seafood Umami, Coconut-Lime, and Roasted Red Pepper cubes in broth/water.',
+          'Add seafood and bell pepper, simmering gently for 3–5 minutes until cooked.',
+          'Serve over rice.'
+        ]
+      },
+      {
+        id: 'sea-carib-5',
+        title: 'Mojo-Style Garlicky Lime Shrimp',
+        protein: 'Seafood',
+        style: 'Caribbean / Hispanic',
+        cookTime: '10 mins',
+        cubes: { 'master-seafood': 16, 'accent-jalapeno-lime': 6, 'accent-herb-butter': 3 },
+        addIns: 'Shrimp, rice or black beans, lime wedges.',
+        steps: [
+          'Sear shrimp in oil until almost done.',
+          'Melt Seafood Umami, Charred Jalapeño-Lime, and Garlic-Herb Butter cubes in the pan.',
+          'Toss shrimp until coated and serve with rice.'
+        ]
+      },
+      {
+        id: 'sea-carib-6',
+        title: 'Spiced Pepper & Coconut Fish Skillet',
+        protein: 'Seafood',
+        style: 'Caribbean / Hispanic',
+        cookTime: '13 mins',
+        cubes: { 'master-seafood': 18, 'accent-red-pepper': 5, 'accent-coconut-lime': 6 },
+        addIns: 'White fish fillets, rice or spinach, lime.',
+        steps: [
+          'Pan-sear fish fillets and set aside.',
+          'Melt Seafood Umami, Roasted Red Pepper, and Coconut-Lime cubes into a creamy sauce.',
+          'Spoon over fish and serve with rice.'
+        ]
+      },
+      {
+        id: 'sea-carib-7',
+        title: 'Zesty Lime-Chili Shrimp & Corn Bowl',
+        protein: 'Seafood',
+        style: 'Caribbean / Hispanic',
+        cookTime: '11 mins',
+        cubes: { 'master-seafood': 16, 'accent-jalapeno-lime': 6, 'accent-citrus-glaze': 2 },
+        addIns: 'Shrimp, frozen corn, rice or black beans, fresh lime.',
+        steps: [
+          'Sauté shrimp and corn until shrimp turn pink.',
+          'Stir in Seafood Umami, Charred Jalapeño-Lime, and Sweet-Heat Citrus-Ginger cubes.',
+          'Serve over rice with lime.'
+        ]
+      },
+
+      // Seafood + Cajun / Southern (7)
+      {
+        id: 'sea-cajun-1',
+        title: 'Quick Jambalaya / Cajun Seafood Skillet',
+        protein: 'Seafood',
+        style: 'Cajun / Southern',
+        cookTime: '15 mins',
+        cubes: { 'master-seafood': 24, 'accent-red-pepper': 6, 'accent-bacon-fat': 2, 'accent-roux': 2 },
+        addIns: 'Cooked rice, shrimp/crab/fish, celery, onion, bell pepper, optional bacon/sausage bits.',
+        steps: [
+          'Sauté celery, onion, and bell pepper in Smoky Bacon Drippings.',
+          'Melt Seafood Umami, Roasted Red Pepper, and Blond Roux cubes with a splash of broth/water.',
+          'Stir in shrimp/seafood until cooked, then fold into rice.'
+        ]
+      },
+      {
+        id: 'sea-cajun-2',
+        title: 'Roasted Red Pepper & Garlic-Butter Fish/Scallops',
+        protein: 'Seafood',
+        style: 'Cajun / Southern',
+        cookTime: '12 mins',
+        cubes: { 'master-seafood': 18, 'accent-red-pepper': 6, 'accent-herb-butter': 4 },
+        addIns: 'Fish fillets or scallops, rice or pasta, frozen broccoli, lemon wedge.',
+        steps: [
+          'Sear fish or scallops until golden and cooked through.',
+          'Melt Seafood Umami, Roasted Red Pepper, and Garlic-Herb Butter cubes into a rich sauce.',
+          'Spoon over seafood and serve with sides.'
+        ]
+      },
+      {
+        id: 'sea-cajun-3',
+        title: 'Cajun Cream Shrimp & Pasta/Grits',
+        protein: 'Seafood',
+        style: 'Cajun / Southern',
+        cookTime: '14 mins',
+        cubes: { 'master-seafood': 18, 'accent-red-pepper': 6, 'accent-jalapeno-lime': 4, 'accent-roux': 3 },
+        addIns: 'Pasta or rice/grits, shrimp, splash of milk/cream or coconut reduction, frozen spinach.',
+        steps: [
+          'Sear shrimp until pink and set aside.',
+          'Melt Seafood Umami, Roasted Red Pepper, Jalapeño-Lime, and Blond Roux cubes with a splash of broth/milk.',
+          'Add spinach and shrimp, then toss with pasta or rice.'
+        ]
+      },
+      {
+        id: 'sea-cajun-4',
+        title: 'Smoky Bacon-Butter Shrimp Skillet',
+        protein: 'Seafood',
+        style: 'Cajun / Southern',
+        cookTime: '11 mins',
+        cubes: { 'master-seafood': 18, 'accent-bacon-fat': 2, 'accent-herb-butter': 3, 'accent-red-pepper': 3 },
+        addIns: 'Shrimp, rice or toasted bread, lemon wedge.',
+        steps: [
+          'Sear shrimp in Smoky Bacon Drippings until pink.',
+          'Melt Seafood Umami, Garlic-Herb Butter, and Roasted Red Pepper cubes into a savory pan sauce.',
+          'Serve with rice and lemon.'
+        ]
+      },
+      {
+        id: 'sea-cajun-5',
+        title: 'Spicy Cajun Fish & Corn Skillet',
+        protein: 'Seafood',
+        style: 'Cajun / Southern',
+        cookTime: '13 mins',
+        cubes: { 'master-seafood': 18, 'accent-red-pepper': 5, 'accent-jalapeno-lime': 4, 'accent-herb-butter': 2 },
+        addIns: 'White fish fillets, frozen corn, rice.',
+        steps: [
+          'Pan-sear fish fillets and warm frozen corn.',
+          'Melt Seafood Umami, Roasted Red Pepper, Jalapeño-Lime, and Garlic-Herb Butter cubes into a sauce.',
+          'Serve fish and corn with sauce.'
+        ]
+      },
+      {
+        id: 'sea-cajun-6',
+        title: 'Creole Seafood & Mushroom Pan Sauce',
+        protein: 'Seafood',
+        style: 'Cajun / Southern',
+        cookTime: '14 mins',
+        cubes: { 'master-seafood': 18, 'accent-mushroom-bomb': 4, 'accent-red-pepper': 5, 'accent-roux': 2 },
+        addIns: 'Shrimp or fish, rice or pasta, onion/celery.',
+        steps: [
+          'Sauté onion/celery and cook seafood until done.',
+          'Melt Seafood Umami, Mushroom-Shallot, Red Pepper, and Blond Roux cubes with a splash of stock.',
+          'Simmer briefly and serve over rice or pasta.'
+        ]
+      },
+      {
+        id: 'sea-cajun-7',
+        title: 'Zesty Cajun Shrimp & Greens Bowl',
+        protein: 'Seafood',
+        style: 'Cajun / Southern',
+        cookTime: '12 mins',
+        cubes: { 'master-seafood': 18, 'accent-jalapeno-lime': 5, 'accent-red-pepper': 4, 'accent-bacon-fat': 2 },
+        addIns: 'Shrimp, frozen spinach or kale, rice.',
+        steps: [
+          'Cook shrimp in Smoky Bacon Drippings and add frozen greens.',
+          'Melt Seafood Umami, Jalapeño-Lime, and Roasted Red Pepper cubes until saucy.',
+          'Serve over rice.'
+        ]
+      },
+
+      // Seafood + American / Comfort (7)
+      {
+        id: 'sea-amer-1',
+        title: 'Creamy Seafood Chowder / Skillet',
+        protein: 'Seafood',
+        style: 'American / Comfort',
+        cookTime: '15 mins',
+        cubes: { 'master-seafood': 24, 'accent-bacon-fat': 2, 'accent-roux': 4, 'accent-herb-butter': 2 },
+        addIns: 'Shrimp, fish, or clams, diced potatoes or pasta, frozen corn, splash of milk/cream.',
+        steps: [
+          'Simmer Seafood Umami, Blond Roux, and Smoky Bacon Drippings with diced potatoes/corn and water/stock.',
+          'Gently cook seafood in the simmering chowder until tender.',
+          'Finish with Garlic-Herb Butter cubes and a splash of milk/cream.'
+        ]
+      },
+      {
+        id: 'sea-amer-2',
+        title: 'Garlic-Herb Butter Shrimp Scampi Style',
+        protein: 'Seafood',
+        style: 'American / Comfort',
+        cookTime: '11 mins',
+        cubes: { 'master-seafood': 16, 'accent-lemon-caper-wine': 6, 'accent-herb-butter': 4 },
+        addIns: 'Pasta or rice, shrimp, frozen broccoli or spinach, lemon wedge.',
+        steps: [
+          'Sear shrimp until pink and set aside.',
+          'Melt Seafood Umami, Lemon-Caper-Wine, and Garlic-Herb Butter cubes in the skillet.',
+          'Toss shrimp and pasta/rice in the lemon-herb butter sauce.'
+        ]
+      },
+      {
+        id: 'sea-amer-3',
+        title: 'Herb-Butter Baked/Pan Fish & Veg',
+        protein: 'Seafood',
+        style: 'American / Comfort',
+        cookTime: '12 mins',
+        cubes: { 'master-seafood': 16, 'accent-herb-butter': 5, 'accent-roux': 2 },
+        addIns: 'White fish fillets or salmon, frozen broccoli or peas & carrots, rice/potatoes.',
+        steps: [
+          'Pan-sear fish until flaky and steam frozen vegetables.',
+          'Melt Seafood Umami, Garlic-Herb Butter, and Blond Roux cubes with a splash of broth/water.',
+          'Spoon sauce over fish and serve with veg.'
+        ]
+      },
+      {
+        id: 'sea-amer-4',
+        title: 'Lemon-Caper Fish & Herb Sauce',
+        protein: 'Seafood',
+        style: 'American / Comfort',
+        cookTime: '12 mins',
+        cubes: { 'master-seafood': 16, 'accent-lemon-caper-wine': 6, 'accent-herb-butter': 3 },
+        addIns: 'Fish fillets or scallops, rice or pasta, frozen asparagus/broccoli.',
+        steps: [
+          'Sear fish or scallops until golden.',
+          'Melt Seafood Umami, Lemon-Caper-Wine, and Garlic-Herb Butter cubes into a bright pan sauce.',
+          'Serve over seafood with sides.'
+        ]
+      },
+      {
+        id: 'sea-amer-5',
+        title: 'Creamy Scallop or Shrimp Pasta',
+        protein: 'Seafood',
+        style: 'American / Comfort',
+        cookTime: '13 mins',
+        cubes: { 'master-seafood': 18, 'accent-roux': 4, 'accent-herb-butter': 3 },
+        addIns: 'Pasta, shrimp or scallops, frozen peas, splash of milk/cream.',
+        steps: [
+          'Sear shrimp or scallops and set aside.',
+          'Melt Seafood Umami, Blond Roux, and Garlic-Herb Butter cubes with a splash of broth/milk.',
+          'Toss with pasta, peas, and seafood.'
+        ]
+      },
+      {
+        id: 'sea-amer-6',
+        title: 'Seafood & Mushroom Herb Skillet',
+        protein: 'Seafood',
+        style: 'American / Comfort',
+        cookTime: '13 mins',
+        cubes: { 'master-seafood': 18, 'accent-mushroom-bomb': 5, 'accent-herb-butter': 3 },
+        addIns: 'Shrimp or fish, rice or noodles, frozen spinach.',
+        steps: [
+          'Cook seafood and fold in frozen spinach.',
+          'Melt Seafood Umami, Roasted Mushroom-Shallot, and Garlic-Herb Butter cubes into a savory sauce.',
+          'Serve hot over rice or noodles.'
+        ]
+      },
+      {
+        id: 'sea-amer-7',
+        title: 'Coastal Herb Broth & Noodle Bowl',
+        protein: 'Seafood',
+        style: 'American / Comfort',
+        cookTime: '12 mins',
+        cubes: { 'master-seafood': 22, 'accent-herb-butter': 3, 'accent-lemon-caper-wine': 2 },
+        addIns: 'Noodles or rice, shrimp or fish, frozen peas & carrots.',
+        steps: [
+          'Simmer Seafood Umami, Garlic-Herb Butter, and Lemon-Caper-Wine cubes in broth/water.',
+          'Add seafood and frozen vegetables until tender.',
+          'Serve over noodles or rice.'
+        ]
+      },
+
+      // =========================================================================
+      // BEEF (7 recipes per style = 28 Beef recipes)
+      // =========================================================================
+      // Beef + Asian (7)
+      {
+        id: 'beef-asian-1',
+        title: 'Beef & Broccoli Stir-Fry',
+        protein: 'Beef',
+        style: 'Asian',
+        cookTime: '13 mins',
+        cubes: { 'master-asian': 18, 'accent-mushroom-bomb': 4, 'accent-citrus-glaze': 3 },
+        addIns: 'White rice, sliced steak/beef, frozen broccoli florets, optional cornstarch slurry, sesame seeds.',
+        steps: [
+          'Sear sliced beef over high heat until browned and set aside.',
+          'Add frozen broccoli with a splash of water, then melt Asian Umami, Mushroom-Shallot, and Sweet-Heat Citrus-Ginger cubes.',
+          'Toss beef back in until glazed and serve over rice with sesame seeds.'
+        ]
+      },
+      {
+        id: 'beef-asian-2',
+        title: 'Spicy Beef & Mushroom Noodle Bowl',
+        protein: 'Beef',
+        style: 'Asian',
+        cookTime: '14 mins',
+        cubes: { 'master-asian': 24, 'accent-sesame-miso': 4, 'accent-mushroom-bomb': 4 },
+        addIns: 'Udon or ramen noodles, sliced beef or ground beef, frozen spinach, fried or soft-boiled egg.',
+        steps: [
+          'Simmer Asian Umami, Sesame-Miso-Chili, and Roasted Mushroom-Shallot cubes in broth/water.',
+          'Cook beef and frozen spinach in the broth until tender.',
+          'Serve over noodles topped with an egg.'
+        ]
+      },
+      {
+        id: 'beef-asian-3',
+        title: 'Sesame-Ginger Beef Rice Bowl',
+        protein: 'Beef',
+        style: 'Asian',
+        cookTime: '13 mins',
+        cubes: { 'master-asian': 18, 'accent-citrus-glaze': 5, 'accent-sesame-miso': 3 },
+        addIns: 'Steamed rice, ground beef or sliced steak, frozen peas & carrots or broccoli, sesame seeds.',
+        steps: [
+          'Brown beef in a hot skillet and drain excess fat.',
+          'Melt Asian Umami, Sweet-Heat Citrus-Ginger, and Sesame-Miso cubes with a splash of water.',
+          'Serve over rice with steamed veg and sesame seeds.'
+        ]
+      },
+      {
+        id: 'beef-asian-4',
+        title: 'Savory Beef & Edamame Noodles',
+        protein: 'Beef',
+        style: 'Asian',
+        cookTime: '12 mins',
+        cubes: { 'master-asian': 20, 'accent-sesame-miso': 4, 'accent-pork-fat': 2 },
+        addIns: 'Ramen or lo mein noodles, sliced beef, frozen shelled edamame, scallions.',
+        steps: [
+          'Sear beef in Clean Pork Fat and add frozen edamame.',
+          'Melt Asian Umami and Sesame-Miso-Chili cubes with a splash of broth/water.',
+          'Toss with noodles and scallions.'
+        ]
+      },
+      {
+        id: 'beef-asian-5',
+        title: 'Soy-Pepper Beef & Veg Skillet',
+        protein: 'Beef',
+        style: 'Asian',
+        cookTime: '13 mins',
+        cubes: { 'master-asian': 18, 'accent-mushroom-bomb': 4, 'accent-pork-fat': 2 },
+        addIns: 'Steamed rice, beef strips, frozen mixed vegetables, sesame seeds.',
+        steps: [
+          'Sear beef strips in Clean Pork Fat until browned.',
+          'Add Asian Umami and Mushroom-Shallot cubes plus frozen veg; simmer until glazed.',
+          'Serve over rice.'
+        ]
+      },
+      {
+        id: 'beef-asian-6',
+        title: 'Chili-Miso Beef Fried Rice',
+        protein: 'Beef',
+        style: 'Asian',
+        cookTime: '12 mins',
+        cubes: { 'master-asian': 14, 'accent-sesame-miso': 5, 'accent-pork-fat': 2 },
+        addIns: 'Cold leftover rice, ground beef or diced steak, scrambled eggs, frozen peas & carrots, scallions.',
+        steps: [
+          'Brown beef and scramble eggs in Clean Pork Fat.',
+          'Toss in rice, peas & carrots, Asian Umami cubes, and Sesame-Miso-Chili cubes.',
+          'Top with scallions.'
+        ]
+      },
+      {
+        id: 'beef-asian-7',
+        title: 'Ginger-Glazed Beef & Snap/Broccoli Bowl',
+        protein: 'Beef',
+        style: 'Asian',
+        cookTime: '13 mins',
+        cubes: { 'master-asian': 18, 'accent-citrus-glaze': 6, 'accent-mushroom-bomb': 2 },
+        addIns: 'White or jasmine rice, beef, frozen broccoli.',
+        steps: [
+          'Sear beef and add broccoli with a splash of water.',
+          'Melt Asian Umami, Sweet-Heat Citrus-Ginger, and Mushroom-Shallot cubes into a glossy sauce.',
+          'Serve over rice.'
+        ]
+      },
+
+      // Beef + Caribbean / Hispanic (7)
+      {
+        id: 'beef-carib-1',
+        title: 'Ropa Vieja Style Shredded Beef Bowl',
+        protein: 'Beef',
+        style: 'Caribbean / Hispanic',
+        cookTime: '16 mins',
+        cubes: { 'master-hispanic': 24, 'accent-red-pepper': 6, 'accent-jalapeno-lime': 4 },
+        addIns: 'Rice, black beans, shredded/diced beef, sweet bell peppers, sliced jalapeños.',
+        steps: [
+          'Warm beef and bell peppers with Hispanic/Citrus, Roasted Red Pepper, and Charred Jalapeño-Lime cubes.',
+          'Simmer gently with a splash of stock/water until rich and flavorful.',
+          'Serve over rice with black beans and jalapeños.'
+        ]
+      },
+      {
+        id: 'beef-carib-2',
+        title: 'Charred Jalapeño & Lime Beef Bowl',
+        protein: 'Beef',
+        style: 'Caribbean / Hispanic',
+        cookTime: '13 mins',
+        cubes: { 'master-hispanic': 18, 'accent-jalapeno-lime': 7, 'accent-red-pepper': 3 },
+        addIns: 'Rice or tortillas, diced steak or ground beef, black beans, corn, lime.',
+        steps: [
+          'Brown beef and warm black beans and corn.',
+          'Melt Hispanic/Citrus, Charred Jalapeño-Lime, and Roasted Red Pepper cubes into the pan.',
+          'Serve over rice or in tortillas with lime.'
+        ]
+      },
+      {
+        id: 'beef-carib-3',
+        title: 'Sweet-Heat Citrus & Chili Beef Skillet',
+        protein: 'Beef',
+        style: 'Caribbean / Hispanic',
+        cookTime: '14 mins',
+        cubes: { 'master-hispanic': 18, 'accent-citrus-glaze': 6, 'accent-jalapeno-lime': 4 },
+        addIns: 'Steak strips or ground beef, rice, bell pepper, lime.',
+        steps: [
+          'Sear beef and bell pepper until browned.',
+          'Melt Hispanic/Citrus, Sweet-Heat Citrus-Ginger, and Jalapeño-Lime cubes into a bold glaze.',
+          'Serve over rice.'
+        ]
+      },
+      {
+        id: 'beef-carib-4',
+        title: 'Coconut-Spiced Beef & Bean Bowl',
+        protein: 'Beef',
+        style: 'Caribbean / Hispanic',
+        cookTime: '15 mins',
+        cubes: { 'master-hispanic': 18, 'accent-coconut-lime': 6, 'accent-red-pepper': 4 },
+        addIns: 'Rice, black beans or chickpeas, beef, lime.',
+        steps: [
+          'Brown beef and stir in Hispanic/Citrus, Coconut-Lime, and Roasted Red Pepper cubes.',
+          'Simmer with beans and a splash of stock/water until creamy.',
+          'Serve over rice.'
+        ]
+      },
+      {
+        id: 'beef-carib-5',
+        title: 'Smoky Pepper Steak & Rice',
+        protein: 'Beef',
+        style: 'Caribbean / Hispanic',
+        cookTime: '13 mins',
+        cubes: { 'master-hispanic': 18, 'accent-red-pepper': 6, 'accent-herb-butter': 2 },
+        addIns: 'Sliced steak, rice, bell peppers & onions.',
+        steps: [
+          'Sear steak strips and peppers/onions until browned.',
+          'Melt Hispanic/Citrus, Roasted Red Pepper, and Garlic-Herb Butter cubes into a savory sauce.',
+          'Serve over rice.'
+        ]
+      },
+      {
+        id: 'beef-carib-6',
+        title: 'Fiery Jalapeño Beef & Corn Skillet',
+        protein: 'Beef',
+        style: 'Caribbean / Hispanic',
+        cookTime: '12 mins',
+        cubes: { 'master-hispanic': 18, 'accent-jalapeno-lime': 7, 'accent-coconut-lime': 2 },
+        addIns: 'Ground beef or steak bites, frozen corn, rice or beans.',
+        steps: [
+          'Brown beef with frozen corn.',
+          'Stir in Hispanic/Citrus, Charred Jalapeño-Lime, and Coconut-Lime cubes until saucy.',
+          'Serve over rice.'
+        ]
+      },
+      {
+        id: 'beef-carib-7',
+        title: 'Citrus-Herb Beef & Black Bean Skillet',
+        protein: 'Beef',
+        style: 'Caribbean / Hispanic',
+        cookTime: '14 mins',
+        cubes: { 'master-hispanic': 20, 'accent-jalapeno-lime': 5, 'accent-citrus-glaze': 3 },
+        addIns: 'Beef, black beans, rice, fresh lime.',
+        steps: [
+          'Cook beef and add black beans with a splash of water/stock.',
+          'Melt Hispanic/Citrus, Jalapeño-Lime, and Sweet-Heat Citrus-Ginger cubes until rich.',
+          'Serve over rice with lime.'
+        ]
+      },
+
+      // Beef + Cajun / Southern (7)
+      {
+        id: 'beef-cajun-1',
+        title: 'Cajun Beef & Gravy over Rice/Potatoes',
+        protein: 'Beef',
+        style: 'Cajun / Southern',
+        cookTime: '15 mins',
+        cubes: { 'master-mirepoix': 22, 'accent-red-pepper': 6, 'accent-roux': 4, 'accent-bacon-fat': 2 },
+        addIns: 'Beef/steak bites or ground beef, rice or mashed potatoes, celery & onion.',
+        steps: [
+          'Brown beef and diced celery/onion with Smoky Bacon Drippings.',
+          'Add Herb-Mirepoix, Roasted Red Pepper, and Blond Roux cubes with water/stock; simmer into gravy.',
+          'Serve over rice or mashed potatoes.'
+        ]
+      },
+      {
+        id: 'beef-cajun-2',
+        title: 'Smoky Pepper & Mushroom Beef Skillet',
+        protein: 'Beef',
+        style: 'Cajun / Southern',
+        cookTime: '14 mins',
+        cubes: { 'master-mirepoix': 18, 'accent-mushroom-bomb': 5, 'accent-red-pepper': 5, 'accent-roux': 2 },
+        addIns: 'Steak or ground beef, rice or egg noodles.',
+        steps: [
+          'Brown beef and melt Herb-Mirepoix, Mushroom-Shallot, Red Pepper, and Blond Roux cubes with a splash of stock.',
+          'Simmer until rich and glossy.',
+          'Serve over rice or noodles.'
+        ]
+      },
+      {
+        id: 'beef-cajun-3',
+        title: 'Spicy Bayou Beef & Bean Bowl',
+        protein: 'Beef',
+        style: 'Cajun / Southern',
+        cookTime: '14 mins',
+        cubes: { 'master-mirepoix': 20, 'accent-bacon-fat': 3, 'accent-jalapeno-lime': 4, 'accent-red-pepper': 3 },
+        addIns: 'Ground beef or beef cubes, canned kidney/black/white beans, rice.',
+        steps: [
+          'Brown beef in Smoky Bacon Drippings and add beans.',
+          'Melt Herb-Mirepoix, Charred Jalapeño-Lime, and Roasted Red Pepper cubes with a splash of water/stock.',
+          'Simmer and serve over rice.'
+        ]
+      },
+      {
+        id: 'beef-cajun-4',
+        title: 'Cajun Butter Steak Bites & Rice',
+        protein: 'Beef',
+        style: 'Cajun / Southern',
+        cookTime: '12 mins',
+        cubes: { 'master-mirepoix': 16, 'accent-herb-butter': 4, 'accent-red-pepper': 5, 'accent-jalapeno-lime': 3 },
+        addIns: 'Steak bites, rice, frozen broccoli or corn.',
+        steps: [
+          'Sear steak bites until browned to your liking.',
+          'Melt Herb-Mirepoix, Garlic-Herb Butter, Roasted Red Pepper, and Jalapeño-Lime cubes into a pan sauce.',
+          'Toss steak bites in sauce and serve with rice and veg.'
+        ]
+      },
+      {
+        id: 'beef-cajun-5',
+        title: 'Creole Beef & Corn Skillet',
+        protein: 'Beef',
+        style: 'Cajun / Southern',
+        cookTime: '13 mins',
+        cubes: { 'master-mirepoix': 18, 'accent-red-pepper': 5, 'accent-roux': 3, 'accent-jalapeno-lime': 3 },
+        addIns: 'Ground beef or steak strips, frozen corn, rice.',
+        steps: [
+          'Brown beef and stir in Herb-Mirepoix, Roasted Red Pepper, Blond Roux, and Jalapeño-Lime cubes.',
+          'Add frozen corn and a splash of stock; simmer until thick.',
+          'Serve over rice.'
+        ]
+      },
+      {
+        id: 'beef-cajun-6',
+        title: 'Smoky Beef & Greens Bowl',
+        protein: 'Beef',
+        style: 'Cajun / Southern',
+        cookTime: '13 mins',
+        cubes: { 'master-mirepoix': 18, 'accent-bacon-fat': 3, 'accent-red-pepper': 4, 'accent-jalapeno-lime': 2 },
+        addIns: 'Beef, frozen spinach or kale, rice.',
+        steps: [
+          'Sear beef in Smoky Bacon Drippings and add frozen greens.',
+          'Melt Herb-Mirepoix, Roasted Red Pepper, and Jalapeño-Lime cubes until saucy.',
+          'Serve over rice.'
+        ]
+      },
+      {
+        id: 'beef-cajun-7',
+        title: 'Savory Cajun Beef & Noodle Skillet',
+        protein: 'Beef',
+        style: 'Cajun / Southern',
+        cookTime: '14 mins',
+        cubes: { 'master-mirepoix': 20, 'accent-roux': 4, 'accent-red-pepper': 5, 'accent-mushroom-bomb': 3 },
+        addIns: 'Egg noodles or pasta, ground beef or steak strips.',
+        steps: [
+          'Brown beef and melt Herb-Mirepoix, Blond Roux, Roasted Red Pepper, and Mushroom-Shallot cubes with a splash of stock.',
+          'Simmer into a rich sauce and toss with noodles.',
+          'Serve hot.'
+        ]
+      },
+
+      // Beef + American / Comfort (7)
+      {
+        id: 'beef-amer-1',
+        title: 'Steakhouse Mushroom Demi-Glace',
+        protein: 'Beef',
+        style: 'American / Comfort',
+        cookTime: '14 mins',
+        cubes: { 'master-mirepoix': 18, 'accent-mushroom-bomb': 6, 'accent-herb-butter': 4, 'accent-roux': 2 },
+        addIns: 'Steak, potatoes or garlic toast, roasted/steamed broccoli.',
+        steps: [
+          'Sear steak until browned and rest while making the sauce.',
+          'Melt Herb-Mirepoix, Mushroom-Shallot, Blond Roux, and Garlic-Herb Butter cubes with a splash of stock until glossy.',
+          'Spoon demi-glace over steak and serve with sides.'
+        ]
+      },
+      {
+        id: 'beef-amer-2',
+        title: 'Savory Beef & Noodle Skillet (Stroganoff-Style)',
+        protein: 'Beef',
+        style: 'American / Comfort',
+        cookTime: '15 mins',
+        cubes: { 'master-mirepoix': 18, 'accent-mushroom-bomb': 6, 'accent-roux': 4, 'accent-herb-butter': 2 },
+        addIns: 'Egg noodles, beef strips or ground beef, frozen peas, spoonful of Greek yogurt or sour cream off heat.',
+        steps: [
+          'Brown beef and melt Herb-Mirepoix, Mushroom-Shallot, Blond Roux, and Garlic-Herb Butter cubes with a splash of stock.',
+          'Simmer until thickened, add frozen peas, and stir in yogurt/sour cream off heat.',
+          'Toss with egg noodles and serve.'
+        ]
+      },
+      {
+        id: 'beef-amer-3',
+        title: 'Garlic-Herb Butter Steak & Potatoes/Veg',
+        protein: 'Beef',
+        style: 'American / Comfort',
+        cookTime: '13 mins',
+        cubes: { 'master-mirepoix': 16, 'accent-herb-butter': 5, 'accent-mushroom-bomb': 3 },
+        addIns: 'Steak, potatoes or rice, frozen broccoli or green veg.',
+        steps: [
+          'Sear steak and cook your potato/veg sides.',
+          'Melt Herb-Mirepoix, Garlic-Herb Butter, and Mushroom-Shallot cubes into a quick pan sauce.',
+          'Top steak with herb-butter sauce and serve.'
+        ]
+      },
+      {
+        id: 'beef-amer-4',
+        title: 'Classic Beef & Vegetable Stew Bowl',
+        protein: 'Beef',
+        style: 'American / Comfort',
+        cookTime: '16 mins',
+        cubes: { 'master-mirepoix': 24, 'accent-mushroom-bomb': 4, 'accent-roux': 3, 'accent-herb-butter': 2 },
+        addIns: 'Diced beef, frozen peas & carrots, potatoes or pasta.',
+        steps: [
+          'Simmer Herb-Mirepoix, Mushroom-Shallot, and Blond Roux cubes in water/stock.',
+          'Add diced beef and frozen peas & carrots until tender.',
+          'Finish with Garlic-Herb Butter cubes and serve warm.'
+        ]
+      },
+      {
+        id: 'beef-amer-5',
+        title: 'Herb-Crusted Steak & Mushroom Sauce',
+        protein: 'Beef',
+        style: 'American / Comfort',
+        cookTime: '14 mins',
+        cubes: { 'master-mirepoix': 18, 'accent-mushroom-bomb': 6, 'accent-herb-butter': 4 },
+        addIns: 'Steak, mashed potatoes or rice, frozen broccoli.',
+        steps: [
+          'Sear steak and set aside to rest.',
+          'Melt Herb-Mirepoix, Mushroom-Shallot, and Garlic-Herb Butter cubes with a splash of broth.',
+          'Spoon over steak and serve with sides.'
+        ]
+      },
+      {
+        id: 'beef-amer-6',
+        title: 'Savory Ground Beef & Pea Skillet',
+        protein: 'Beef',
+        style: 'American / Comfort',
+        cookTime: '13 mins',
+        cubes: { 'master-mirepoix': 18, 'accent-roux': 3, 'accent-herb-butter': 3, 'accent-mushroom-bomb': 2 },
+        addIns: 'Ground beef, frozen peas, rice or pasta.',
+        steps: [
+          'Brown ground beef and drain excess fat.',
+          'Melt Herb-Mirepoix, Blond Roux, Garlic-Herb Butter, and Mushroom-Shallot cubes with a splash of water/stock.',
+          'Stir in frozen peas and serve over rice or pasta.'
+        ]
+      },
+      {
+        id: 'beef-amer-7',
+        title: 'Herb-Butter Beef & Egg Noodle Bowl',
+        protein: 'Beef',
+        style: 'American / Comfort',
+        cookTime: '14 mins',
+        cubes: { 'master-mirepoix': 20, 'accent-herb-butter': 4, 'accent-mushroom-bomb': 4 },
+        addIns: 'Egg noodles, sliced steak or beef, frozen broccoli or peas.',
+        steps: [
+          'Sear beef and boil egg noodles.',
+          'Melt Herb-Mirepoix, Garlic-Herb Butter, and Mushroom-Shallot cubes with a splash of broth.',
+          'Toss noodles, beef, and veg in the savory sauce.'
+        ]
+      },
+
+      // =========================================================================
+      // EGGS & BEANS (7 recipes per style = 28 Eggs & Beans recipes)
+      // =========================================================================
+      // Eggs & Beans + Asian (7)
+      {
+        id: 'eb-asian-1',
+        title: '10-Minute Egg & Veg Fried Rice',
+        protein: 'Eggs & Beans',
+        style: 'Asian',
+        cookTime: '10 mins',
+        cubes: { 'master-asian': 12, 'accent-pork-fat': 3, 'accent-sesame-miso': 3 },
+        addIns: 'Cold leftover rice, 2–3 eggs, frozen peas & carrots, scallions, sesame seeds.',
+        steps: [
+          'Scramble eggs in Clean Pork Fat in a hot skillet and set aside or push to one side.',
+          'Add cold rice, frozen peas & carrots, Asian Umami cubes, and Sesame-Miso-Chili cubes; toss until hot.',
+          'Fold in eggs and scallions and serve.'
+        ]
+      },
+      {
+        id: 'eb-asian-2',
+        title: 'Quick Egg-Drop Ramen',
+        protein: 'Eggs & Beans',
+        style: 'Asian',
+        cookTime: '10 mins',
+        cubes: { 'master-asian': 24, 'accent-pork-fat': 2, 'accent-sesame-miso': 2 },
+        addIns: 'Ramen noodles, 2 beaten eggs, frozen corn or spinach, scallions.',
+        steps: [
+          'Simmer Asian Umami, Sesame-Miso, and Clean Pork Fat cubes in water/broth with noodles and corn.',
+          'Slowly drizzle beaten eggs into the gentle simmer while stirring lightly for silky ribbons.',
+          'Top with scallions and serve.'
+        ]
+      },
+      {
+        id: 'eb-asian-3',
+        title: 'Savory Edamame & Egg Noodle Bowl',
+        protein: 'Eggs & Beans',
+        style: 'Asian',
+        cookTime: '11 mins',
+        cubes: { 'master-asian': 18, 'accent-sesame-miso': 5, 'accent-pork-fat': 2 },
+        addIns: 'Ramen or lo mein noodles, frozen shelled edamame, fried or soft-boiled eggs, sesame seeds.',
+        steps: [
+          'Warm edamame and melt Asian Umami, Sesame-Miso-Chili, and Clean Pork Fat cubes with a splash of water.',
+          'Toss with cooked noodles and top with eggs and sesame seeds.'
+        ]
+      },
+      {
+        id: 'eb-asian-4',
+        title: 'Ginger-Sesame Fried Eggs over Rice',
+        protein: 'Eggs & Beans',
+        style: 'Asian',
+        cookTime: '10 mins',
+        cubes: { 'master-asian': 14, 'accent-citrus-glaze': 4, 'accent-pork-fat': 2 },
+        addIns: 'Steamed rice, 2–3 fried eggs with crispy edges, frozen broccoli or peas & carrots.',
+        steps: [
+          'Fry eggs in Clean Pork Fat until edges are crisp and yolks are runny or set as preferred.',
+          'Melt Asian Umami and Sweet-Heat Citrus-Ginger cubes with a splash of water into a quick glaze.',
+          'Serve eggs and steamed veg over rice with glaze.'
+        ]
+      },
+      {
+        id: 'eb-asian-5',
+        title: 'Miso-Mushroom Egg & Noodle Broth',
+        protein: 'Eggs & Beans',
+        style: 'Asian',
+        cookTime: '12 mins',
+        cubes: { 'master-asian': 22, 'accent-sesame-miso': 4, 'accent-mushroom-bomb': 4 },
+        addIns: 'Noodles of choice, soft-boiled or poached eggs, frozen spinach.',
+        steps: [
+          'Simmer Asian Umami, Sesame-Miso, and Roasted Mushroom-Shallot cubes in water/broth.',
+          'Add frozen spinach and noodles until hot.',
+          'Top with eggs and serve.'
+        ]
+      },
+      {
+        id: 'eb-asian-6',
+        title: 'Spicy Sesame Egg & Edamame Rice Bowl',
+        protein: 'Eggs & Beans',
+        style: 'Asian',
+        cookTime: '11 mins',
+        cubes: { 'master-asian': 16, 'accent-sesame-miso': 6, 'accent-pork-fat': 2 },
+        addIns: 'Cooked rice, frozen edamame, 2–3 eggs, sesame seeds.',
+        steps: [
+          'Scramble or fry eggs in Clean Pork Fat and warm edamame.',
+          'Melt Asian Umami and Sesame-Miso-Chili cubes with a splash of water.',
+          'Serve over rice with eggs and edamame.'
+        ]
+      },
+      {
+        id: 'eb-asian-7',
+        title: 'Sweet-Savory Egg & Broccoli Fried Rice',
+        protein: 'Eggs & Beans',
+        style: 'Asian',
+        cookTime: '11 mins',
+        cubes: { 'master-asian': 14, 'accent-citrus-glaze': 4, 'accent-sesame-miso': 2 },
+        addIns: 'Cold leftover rice, eggs, frozen broccoli florets, scallions.',
+        steps: [
+          'Scramble eggs and toss with cold rice and chopped frozen broccoli.',
+          'Melt Asian Umami, Sweet-Heat Citrus-Ginger, and Sesame-Miso cubes into the rice.',
+          'Finish with scallions.'
+        ]
+      },
+
+      // Eggs & Beans + Caribbean / Hispanic (7)
+      {
+        id: 'eb-carib-1',
+        title: 'Loaded Black Bean & Rice Bowl',
+        protein: 'Eggs & Beans',
+        style: 'Caribbean / Hispanic',
+        cookTime: '12 mins',
+        cubes: { 'master-hispanic': 18, 'accent-jalapeno-lime': 6, 'accent-red-pepper': 4 },
+        addIns: 'Canned black beans, rice, 1–2 fried or scrambled eggs, frozen corn, lime.',
+        steps: [
+          'Warm black beans and corn with Hispanic/Citrus, Charred Jalapeño-Lime, and Roasted Red Pepper cubes.',
+          'Fry or scramble eggs in a separate pan.',
+          'Serve beans and eggs over rice with lime.'
+        ]
+      },
+      {
+        id: 'eb-carib-2',
+        title: 'Coconut-Lime Beans & Rice with Egg',
+        protein: 'Eggs & Beans',
+        style: 'Caribbean / Hispanic',
+        cookTime: '13 mins',
+        cubes: { 'master-hispanic': 18, 'accent-coconut-lime': 7, 'accent-jalapeno-lime': 3 },
+        addIns: 'Black beans or chickpeas, rice, fried egg, fresh lime.',
+        steps: [
+          'Simmer beans with Hispanic/Citrus, Coconut-Lime, and Jalapeño-Lime cubes until creamy.',
+          'Fry an egg and place on top.',
+          'Serve with rice and lime.'
+        ]
+      },
+      {
+        id: 'eb-carib-3',
+        title: 'Charred Jalapeño Huevos / Egg & Bean Skillet',
+        protein: 'Eggs & Beans',
+        style: 'Caribbean / Hispanic',
+        cookTime: '11 mins',
+        cubes: { 'master-hispanic': 16, 'accent-jalapeno-lime': 7, 'accent-red-pepper': 4 },
+        addIns: '2–3 eggs, black beans, rice or tortillas, corn.',
+        steps: [
+          'Simmer black beans and corn with Hispanic/Citrus, Charred Jalapeño-Lime, and Red Pepper cubes.',
+          'Cook eggs (fried, poached, or scrambled) and nestle into or serve alongside the beans.',
+          'Serve with rice or tortillas.'
+        ]
+      },
+      {
+        id: 'eb-carib-4',
+        title: 'Sweet-Heat Citrus Black Bean Bowl',
+        protein: 'Eggs & Beans',
+        style: 'Caribbean / Hispanic',
+        cookTime: '12 mins',
+        cubes: { 'master-hispanic': 18, 'accent-citrus-glaze': 5, 'accent-jalapeno-lime': 4 },
+        addIns: 'Black beans, rice, fried egg, frozen corn.',
+        steps: [
+          'Warm black beans and corn with Hispanic/Citrus, Sweet-Heat Citrus-Ginger, and Jalapeño-Lime cubes.',
+          'Top with a fried egg and serve over rice.'
+        ]
+      },
+      {
+        id: 'eb-carib-5',
+        title: 'Roasted Pepper & Chickpea Skillet',
+        protein: 'Eggs & Beans',
+        style: 'Caribbean / Hispanic',
+        cookTime: '12 mins',
+        cubes: { 'master-hispanic': 18, 'accent-red-pepper': 6, 'accent-coconut-lime': 4 },
+        addIns: 'Canned chickpeas or black beans, rice or flatbread, optional fried egg.',
+        steps: [
+          'Simmer chickpeas with Hispanic/Citrus, Roasted Red Pepper, and Coconut-Lime cubes until thick.',
+          'Top with an egg if desired and serve with rice.'
+        ]
+      },
+      {
+        id: 'eb-carib-6',
+        title: 'Spicy Lime-Chili Bean & Corn Bowl',
+        protein: 'Eggs & Beans',
+        style: 'Caribbean / Hispanic',
+        cookTime: '11 mins',
+        cubes: { 'master-hispanic': 16, 'accent-jalapeno-lime': 7, 'accent-citrus-glaze': 2 },
+        addIns: 'Beans of choice, frozen corn, rice, fried or scrambled eggs.',
+        steps: [
+          'Warm beans and corn with Hispanic/Citrus, Charred Jalapeño-Lime, and Sweet-Heat Citrus-Ginger cubes.',
+          'Top with eggs and serve over rice.'
+        ]
+      },
+      {
+        id: 'eb-carib-7',
+        title: 'Creamy Coconut Egg & Bean Bowl',
+        protein: 'Eggs & Beans',
+        style: 'Caribbean / Hispanic',
+        cookTime: '12 mins',
+        cubes: { 'master-hispanic': 18, 'accent-coconut-lime': 8, 'accent-red-pepper': 3 },
+        addIns: 'Black beans or chickpeas, rice, scrambled or fried eggs, lime.',
+        steps: [
+          'Simmer beans with Hispanic/Citrus, Coconut-Lime, and Roasted Red Pepper cubes.',
+          'Serve with eggs and rice, squeezing fresh lime over top.'
+        ]
+      },
+
+      // Eggs & Beans + Cajun / Southern (7)
+      {
+        id: 'eb-cajun-1',
+        title: 'Smoky Cajun Chickpea / Bean Skillet',
+        protein: 'Eggs & Beans',
+        style: 'Cajun / Southern',
+        cookTime: '13 mins',
+        cubes: { 'master-mirepoix': 18, 'accent-bacon-fat': 3, 'accent-red-pepper': 6, 'accent-roux': 2 },
+        addIns: 'Canned chickpeas or kidney/black beans, rice, celery & onion, optional egg.',
+        steps: [
+          'Sauté diced celery and onion in Smoky Bacon Drippings.',
+          'Add beans, Herb-Mirepoix, Roasted Red Pepper, and Blond Roux cubes with a splash of water/stock.',
+          'Simmer until thick and serve over rice.'
+        ]
+      },
+      {
+        id: 'eb-cajun-2',
+        title: 'Cajun Beans, Rice & Fried Egg',
+        protein: 'Eggs & Beans',
+        style: 'Cajun / Southern',
+        cookTime: '13 mins',
+        cubes: { 'master-mirepoix': 20, 'accent-bacon-fat': 2, 'accent-jalapeno-lime': 5, 'accent-red-pepper': 4 },
+        addIns: 'Canned kidney, black, or white beans, rice, 2 fried eggs, scallions.',
+        steps: [
+          'Simmer beans with Herb-Mirepoix, Smoky Bacon Drippings, Jalapeño-Lime, and Red Pepper cubes.',
+          'Fry eggs and place on top of the beans and rice.',
+          'Garnish with scallions.'
+        ]
+      },
+      {
+        id: 'eb-cajun-3',
+        title: 'Savory Cajun Egg & Corn Skillet',
+        protein: 'Eggs & Beans',
+        style: 'Cajun / Southern',
+        cookTime: '11 mins',
+        cubes: { 'master-mirepoix': 16, 'accent-red-pepper': 5, 'accent-jalapeno-lime': 4, 'accent-herb-butter': 2 },
+        addIns: '2–3 eggs, frozen corn, beans or rice.',
+        steps: [
+          'Warm frozen corn and beans with Herb-Mirepoix, Roasted Red Pepper, Jalapeño-Lime, and Garlic-Herb Butter cubes.',
+          'Scramble or fry eggs and serve together with rice.'
+        ]
+      },
+      {
+        id: 'eb-cajun-4',
+        title: 'Smoky Bean & Mushroom Gravy Bowl',
+        protein: 'Eggs & Beans',
+        style: 'Cajun / Southern',
+        cookTime: '14 mins',
+        cubes: { 'master-mirepoix': 18, 'accent-mushroom-bomb': 5, 'accent-bacon-fat': 2, 'accent-roux': 3 },
+        addIns: 'Canned white/black beans or chickpeas, rice or toast/potatoes.',
+        steps: [
+          'Warm beans with Smoky Bacon Drippings, Herb-Mirepoix, Mushroom-Shallot, and Blond Roux cubes.',
+          'Simmer with a splash of stock until rich and thick.',
+          'Serve over rice or toast.'
+        ]
+      },
+      {
+        id: 'eb-cajun-5',
+        title: 'Spicy Cajun Bean & Greens Bowl',
+        protein: 'Eggs & Beans',
+        style: 'Cajun / Southern',
+        cookTime: '12 mins',
+        cubes: { 'master-mirepoix': 18, 'accent-bacon-fat': 3, 'accent-jalapeno-lime': 5, 'accent-red-pepper': 3 },
+        addIns: 'Beans of choice, frozen spinach or kale, rice.',
+        steps: [
+          'Sauté greens with Smoky Bacon Drippings and add beans.',
+          'Melt Herb-Mirepoix, Jalapeño-Lime, and Red Pepper cubes until saucy.',
+          'Serve over rice.'
+        ]
+      },
+      {
+        id: 'eb-cajun-6',
+        title: 'Cajun Chickpea & Pepper Gravy',
+        protein: 'Eggs & Beans',
+        style: 'Cajun / Southern',
+        cookTime: '13 mins',
+        cubes: { 'master-mirepoix': 18, 'accent-red-pepper': 6, 'accent-roux': 3, 'accent-jalapeno-lime': 3 },
+        addIns: 'Canned chickpeas or beans, rice or biscuits/toast.',
+        steps: [
+          'Simmer chickpeas with Herb-Mirepoix, Roasted Red Pepper, Blond Roux, and Jalapeño-Lime cubes.',
+          'Stir until gravy coats the beans and serve.'
+        ]
+      },
+      {
+        id: 'eb-cajun-7',
+        title: 'Southern Egg & Bean Rice Pilaf',
+        protein: 'Eggs & Beans',
+        style: 'Cajun / Southern',
+        cookTime: '12 mins',
+        cubes: { 'master-mirepoix': 18, 'accent-bacon-fat': 2, 'accent-red-pepper': 4, 'accent-herb-butter': 2 },
+        addIns: 'Cooked rice, beans, 2 eggs, frozen corn.',
+        steps: [
+          'Toss rice, beans, and corn with Smoky Bacon Drippings, Herb-Mirepoix, Red Pepper, and Garlic-Herb Butter cubes.',
+          'Top with fried or scrambled eggs and serve.'
+        ]
+      },
+
+      // Eggs & Beans + American / Comfort (7)
+      {
+        id: 'eb-amer-1',
+        title: 'Garlic-Herb Butter Noodles & Broccoli',
+        protein: 'Eggs & Beans',
+        style: 'American / Comfort',
+        cookTime: '11 mins',
+        cubes: { 'master-mirepoix': 12, 'accent-herb-butter': 4, 'accent-mushroom-bomb': 4 },
+        addIns: 'Pasta or egg noodles, frozen broccoli florets, optional fried/soft-boiled egg, panko breadcrumbs.',
+        steps: [
+          'Cook pasta/noodles and steam frozen broccoli.',
+          'Melt Herb-Mirepoix, Garlic-Herb Butter, and Mushroom-Shallot cubes into a rich sauce.',
+          'Toss with noodles and broccoli; top with an egg or toasted panko if desired.'
+        ]
+      },
+      {
+        id: 'eb-amer-2',
+        title: 'Herb-Butter Scrambled Eggs & Greens/Toast',
+        protein: 'Eggs & Beans',
+        style: 'American / Comfort',
+        cookTime: '9 mins',
+        cubes: { 'master-mirepoix': 10, 'accent-herb-butter': 4, 'accent-mushroom-bomb': 2 },
+        addIns: '3 eggs, frozen spinach or peas, toast or potatoes.',
+        steps: [
+          'Melt Garlic-Herb Butter cubes in a skillet over medium-low heat and add spinach/peas to warm.',
+          'Pour in beaten eggs and stir gently until softly curded.',
+          'Melt Herb-Mirepoix and Mushroom-Shallot cubes into a tiny savory drizzle or serve alongside toast.'
+        ]
+      },
+      {
+        id: 'eb-amer-3',
+        title: 'Creamy Mushroom & Bean Noodle Bowl',
+        protein: 'Eggs & Beans',
+        style: 'American / Comfort',
+        cookTime: '13 mins',
+        cubes: { 'master-mirepoix': 18, 'accent-mushroom-bomb': 6, 'accent-roux': 3, 'accent-herb-butter': 2 },
+        addIns: 'Egg noodles or pasta, canned white beans or chickpeas, frozen peas.',
+        steps: [
+          'Melt Herb-Mirepoix, Mushroom-Shallot, Blond Roux, and Garlic-Herb Butter cubes with a splash of broth.',
+          'Stir in beans and frozen peas until hot and creamy.',
+          'Toss with noodles and serve.'
+        ]
+      },
+      {
+        id: 'eb-amer-4',
+        title: 'Lemon-Herb Egg & Pea Rice Bowl',
+        protein: 'Eggs & Beans',
+        style: 'American / Comfort',
+        cookTime: '11 mins',
+        cubes: { 'master-mirepoix': 14, 'accent-lemon-caper-wine': 4, 'accent-herb-butter': 3 },
+        addIns: 'Cooked rice, 2–3 eggs, frozen peas.',
+        steps: [
+          'Warm peas and cook eggs (fried or scrambled).',
+          'Melt Herb-Mirepoix, Lemon-Caper-Wine, and Garlic-Herb Butter cubes into a bright pan sauce.',
+          'Serve over rice with eggs and peas.'
+        ]
+      },
+      {
+        id: 'eb-amer-5',
+        title: 'Comforting Bean & Herb Vegetable Soup',
+        protein: 'Eggs & Beans',
+        style: 'American / Comfort',
+        cookTime: '14 mins',
+        cubes: { 'master-mirepoix': 24, 'accent-herb-butter': 3, 'accent-mushroom-bomb': 2 },
+        addIns: 'Canned white/kidney beans or chickpeas, frozen peas & carrots or corn, pasta.',
+        steps: [
+          'Simmer Herb-Mirepoix and Mushroom-Shallot cubes in water/stock.',
+          'Add beans, frozen vegetables, and pasta until tender.',
+          'Finish with Garlic-Herb Butter cubes and serve warm.'
+        ]
+      },
+      {
+        id: 'eb-amer-6',
+        title: 'Savory Egg & Mushroom Toast/Rice Bowl',
+        protein: 'Eggs & Beans',
+        style: 'American / Comfort',
+        cookTime: '11 mins',
+        cubes: { 'master-mirepoix': 14, 'accent-mushroom-bomb': 5, 'accent-herb-butter': 3 },
+        addIns: '2–3 eggs, rice or toast, frozen broccoli or spinach.',
+        steps: [
+          'Melt Herb-Mirepoix, Mushroom-Shallot, and Garlic-Herb Butter cubes with a splash of water/broth.',
+          'Add greens until wilted and serve alongside eggs and rice or toast.'
+        ]
+      },
+      {
+        id: 'eb-amer-7',
+        title: 'Herb-Butter White Bean & Greens Skillet',
+        protein: 'Eggs & Beans',
+        style: 'American / Comfort',
+        cookTime: '12 mins',
+        cubes: { 'master-mirepoix': 18, 'accent-herb-butter': 4, 'accent-roux': 2 },
+        addIns: 'Canned white beans or chickpeas, frozen spinach, optional fried egg.',
+        steps: [
+          'Simmer white beans with Herb-Mirepoix, Garlic-Herb Butter, and Blond Roux cubes plus a splash of broth.',
+          'Fold in frozen spinach until tender.',
+          'Top with a fried egg if desired and serve.'
+        ]
+      }
+    ];
+
+    // Load saved shopping checkbox map from localStorage
+    function loadCheckedMap() {
+      try {
+        const raw = localStorage.getItem(SHOPPING_STORAGE_KEY);
+        if (!raw) return {};
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveCheckedMap(map) {
+      try {
+        localStorage.setItem(SHOPPING_STORAGE_KEY, JSON.stringify(map));
+      } catch (e) {
+        // Ignore storage errors
+      }
+    }
+
+    // Application State
+    const state = {
+      activeView: 'meal-picker', // 'meal-picker' | 'base-recipes' | 'shopping-list'
+      selectedProtein: 'All',
+      selectedStyle: 'All',
+      searchQuery: '',
+      activeMealId: MEALS[0].id,
+      scale: 1.0,
+      customDish: {
+        title: 'Custom Freezer Freestyle Bowl',
+        protein: 'Custom Mix',
+        style: 'Freestyle',
+        cubes: {}
+      },
+      isCustomActive: false,
+      showMixer: false,
+      showJars: false,
+      baseRecipeFilter: 'All', // 'All' | 'Master Base' | 'Accent Jar'
+      baseRecipeSearch: '',
+      checkedShoppingIds: loadCheckedMap(),
+      shoppingCategoryFilter: 'All',
+      hideCheckedItems: false
+    };
+
+    function formatNumber(val, decimals = 1) {
+      return Number(val).toFixed(decimals);
+    }
+
+    function formatTbspFromCubes(cubes) {
+      return formatNumber(cubes / CUBES_PER_TBSP, 2);
+    }
+
+    function formatTspFromCubes(cubes) {
+      return formatNumber(cubes * TSP_PER_CUBE, 1);
+    }
+
+    function getJarById(id) {
+      return JARS.find((j) => j.id === id);
+    }
+
+    function showStatus(msg) {
+      const banner = document.getElementById('statusBanner');
+      const text = document.getElementById('statusMessage');
+      text.textContent = msg;
+      banner.classList.remove('hidden');
+    }
+
+    function hideStatus() {
+      document.getElementById('statusBanner').classList.add('hidden');
+    }
+
+    // Switch Top-Level Views ('meal-picker' | 'base-recipes' | 'shopping-list')
+    function setActiveView(viewName) {
+      state.activeView = viewName;
+
+      document.getElementById('viewMealPicker').classList.toggle('hidden', viewName !== 'meal-picker');
+      document.getElementById('viewBaseRecipes').classList.toggle('hidden', viewName !== 'base-recipes');
+      document.getElementById('viewShoppingList').classList.toggle('hidden', viewName !== 'shopping-list');
+
+      document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
+        const isCurrent = btn.dataset.view === viewName;
+        btn.classList.toggle('cyan-pill-active', isCurrent);
+        btn.classList.toggle('cyan-pill-idle', !isCurrent);
+      });
+
+      if (viewName === 'base-recipes') {
+        renderBaseRecipes();
+      } else if (viewName === 'shopping-list') {
+        renderShoppingList();
+      }
+    }
+
+    // Filter meals strictly by selected Protein, selected Cultural Style, and search query
+    function getFilteredMeals() {
+      const q = state.searchQuery.trim().toLowerCase();
+
+      return MEALS.filter((meal) => {
+        const matchesProtein = state.selectedProtein === 'All' || meal.protein === state.selectedProtein;
+        if (!matchesProtein) return false;
+
+        const matchesStyle = state.selectedStyle === 'All' || meal.style === state.selectedStyle;
+        if (!matchesStyle) return false;
+
+        if (!q) return true;
+
+        const cubeNames = Object.keys(meal.cubes || {})
+          .filter((id) => (meal.cubes[id] || 0) > 0)
+          .map((id) => {
+            const jar = getJarById(id);
+            return jar ? `${jar.name} ${jar.shortName}` : id;
+          })
+          .join(' ');
+
+        const haystack = [
+          meal.title,
+          meal.protein,
+          meal.style,
+          meal.addIns,
+          cubeNames,
+          ...(meal.steps || [])
+        ].join(' ').toLowerCase();
+
+        return haystack.includes(q);
+      });
+    }
+
+    // Ensure Active Recipe & Live Cube Tally stays synced with filtered meals when not using Custom Mixer
+    function syncActiveRecipeWithFilter(filteredMeals) {
+      if (state.isCustomActive) return;
+
+      if (filteredMeals.length === 0) {
+        return;
+      }
+
+      const currentStillInFiltered = filteredMeals.some((m) => m.id === state.activeMealId);
+      if (!currentStillInFiltered) {
+        state.activeMealId = filteredMeals[0].id;
+      }
+    }
+
+    function getActiveRecipe() {
+      if (state.isCustomActive) {
+        const titleInput = document.getElementById('customDishTitle');
+        const addInsInput = document.getElementById('customDishAddIns');
+        const cleanedCubes = {};
+        Object.entries(state.customDish.cubes).forEach(([jarId, count]) => {
+          if (count > 0) cleanedCubes[jarId] = count;
+        });
+
+        return {
+          id: 'custom-dish',
+          title: (titleInput && titleInput.value.trim()) || state.customDish.title || 'Custom Freezer Freestyle Bowl',
+          protein: 'Custom Mix',
+          style: 'Freestyle',
+          cookTime: '10–15 mins',
+          cubes: cleanedCubes,
+          addIns: (addInsInput && addInsInput.value.trim()) || 'Rice or noodles, frozen veg, egg, fresh citrus or herbs',
+          steps: [
+            'Combine your selected master base cubes with a splash of water or stock in a saucepan or skillet over medium heat until melted.',
+            'Stir in accent or thickening cubes, adjusting liquid for a broth vs. a clingy pan sauce.',
+            'Fold in your protein, starch, and frozen/fresh add-ins until heated through and serve hot.'
+          ]
+        };
+      }
+
+      return MEALS.find((m) => m.id === state.activeMealId) || MEALS[0];
+    }
+
+    function renderFilterBars() {
+      const proteinBar = document.getElementById('proteinFilterBar');
+      const styleBar = document.getElementById('styleFilterBar');
+      const proteinOptions = ['All', ...PROTEINS];
+      const styleOptions = ['All', ...STYLES];
+
+      proteinBar.innerHTML = proteinOptions
+        .map((p) => {
+          const active = state.selectedProtein === p;
+          return `
+            <button
+              type="button"
+              data-protein="${p}"
+              class="protein-pill px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition cursor-pointer ${
+                active ? 'cyan-pill-active' : 'cyan-pill-idle'
+              }"
+            >
+              ${p === 'All' ? 'All Proteins' : p}
+            </button>
+          `;
+        })
+        .join('');
+
+      styleBar.innerHTML = styleOptions
+        .map((s) => {
+          const active = state.selectedStyle === s;
+          return `
+            <button
+              type="button"
+              data-style="${s}"
+              class="style-pill px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition cursor-pointer ${
+                active ? 'cyan-pill-active' : 'cyan-pill-idle'
+              }"
+            >
+              ${s === 'All' ? 'All Styles' : s}
+            </button>
+          `;
+        })
+        .join('');
+
+      proteinBar.querySelectorAll('.protein-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.selectedProtein = btn.dataset.protein;
+          state.isCustomActive = false;
+          renderFilterBars();
+          renderMealsGrid();
+          renderActiveTally();
+        });
+      });
+
+      styleBar.querySelectorAll('.style-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.selectedStyle = btn.dataset.style;
+          state.isCustomActive = false;
+          renderFilterBars();
+          renderMealsGrid();
+          renderActiveTally();
+        });
+      });
+    }
+
+    function renderMealsGrid() {
+      const grid = document.getElementById('mealsGrid');
+      const emptyState = document.getElementById('emptyState');
+      const badge = document.getElementById('resultsCountBadge');
+      const filtered = getFilteredMeals();
+
+      syncActiveRecipeWithFilter(filtered);
+
+      const comboLabel =
+        state.selectedProtein !== 'All' && state.selectedStyle !== 'All'
+          ? ` (${state.selectedProtein} × ${state.selectedStyle})`
+          : '';
+      badge.textContent = `${filtered.length} ${filtered.length === 1 ? 'meal' : 'meals'} available${comboLabel}`;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      grid.innerHTML = filtered
+        .map((meal) => {
+          const isSelected = !state.isCustomActive && meal.id === state.activeMealId;
+          const totalCubes = Object.values(meal.cubes || {}).reduce((acc, n) => acc + n, 0);
+          const cubeTags = Object.entries(meal.cubes || {})
+            .filter(([, count]) => count > 0)
+            .map(([jarId, count]) => {
+              const jar = getJarById(jarId);
+              const label = jar ? jar.shortName : jarId;
+              return `<span class="text-[11px] font-medium px-2 py-0.5 rounded-lg bg-obsidian text-cyan-200 border border-cyan-400/25">${count}× ${label}</span>`;
+            })
+            .join('');
+
+          return `
+            <article
+              data-meal-id="${meal.id}"
+              class="meal-card neon-card rounded-2xl p-4 sm:p-5 space-y-3 cursor-pointer flex flex-col justify-between ${
+                isSelected ? 'neon-card-selected' : ''
+              }"
+            >
+              <div class="space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-cyan-950/90 text-cyan-300 border border-cyan-400/40">
+                      ${meal.protein}
+                    </span>
+                    <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-elevated text-slate-200 border border-slate-700/80">
+                      ${meal.style}
+                    </span>
+                  </div>
+                  <span class="text-xs font-semibold text-cyan-300">
+                    ${totalCubes} cubes • ${meal.cookTime}
+                  </span>
+                </div>
+
+                <h3 class="text-base sm:text-lg font-bold text-white leading-snug">
+                  ${meal.title}
+                </h3>
+
+                <div class="flex flex-wrap gap-1.5 pt-0.5">
+                  ${cubeTags}
+                </div>
+              </div>
+
+              <p class="text-xs text-slate-400 line-clamp-2 pt-2 border-t border-cyan-400/15">
+                <strong class="text-slate-300">Add-ins:</strong> ${meal.addIns}
+              </p>
+            </article>
+          `;
+        })
+        .join('');
+
+      grid.querySelectorAll('.meal-card').forEach((card) => {
+        card.addEventListener('click', () => {
+          state.isCustomActive = false;
+          state.activeMealId = card.dataset.mealId;
+          renderMealsGrid();
+          renderActiveTally();
+        });
+      });
+    }
+
+    function renderActiveTally() {
+      const recipe = getActiveRecipe();
+      document.getElementById('scaleValue').textContent = `${state.scale.toFixed(1)}×`;
+      document.getElementById('activeTitle').textContent = recipe.title;
+
+      const metaBadges = document.getElementById('activeMetaBadges');
+      metaBadges.innerHTML = `
+        <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-cyan-950 text-cyan-300 border border-cyan-400/45">${recipe.protein}</span>
+        <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-elevated text-slate-200 border border-cyan-400/25">${recipe.style}</span>
+        <span class="text-xs text-slate-400">• ${recipe.cookTime}</span>
+      `;
+
+      const entries = Object.entries(recipe.cubes || {}).filter(([, count]) => count > 0);
+      let totalScaledCubes = 0;
+
+      const breakdownHtml = entries
+        .map(([jarId, baseCount]) => {
+          const scaledCount = Math.max(0, Math.round(baseCount * state.scale));
+          totalScaledCubes += scaledCount;
+          const jar = getJarById(jarId);
+          const jarName = jar ? jar.name : jarId;
+          const jarCap = jar ? jar.cubesPerJar : 120;
+          const jarSize = jar ? jar.jarSize : '16 oz';
+          const pct = Math.min(100, Math.round((scaledCount / jarCap) * 100));
+
+          return `
+            <div class="tally-box rounded-xl p-3 space-y-1.5">
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span class="font-bold text-white">${jarName}</span>
+                <span class="font-extrabold text-cyan-300 shrink-0">${scaledCount} cubes</span>
+              </div>
+              <div class="flex items-center justify-between text-[11px] text-slate-400">
+                <span>${formatTbspFromCubes(scaledCount)} tbsp (~${formatTspFromCubes(scaledCount)} tsp)</span>
+                <span>${pct}% of ${jarSize} jar</span>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-slate-900 overflow-hidden">
+                <div class="h-full jar-bar-fill rounded-full transition-all duration-150" style="width: ${pct}%"></div>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      const perJarEl = document.getElementById('perJarBreakdown');
+      perJarEl.innerHTML =
+        breakdownHtml ||
+        `<div class="tally-box rounded-xl p-3 text-xs text-slate-400">No cubes selected yet. Pick a meal or use the Custom Cube Mixer.</div>`;
+
+      document.getElementById('totalCubesDisplay').textContent = String(totalScaledCubes);
+      document.getElementById('totalTbspDisplay').textContent = formatTbspFromCubes(totalScaledCubes);
+      document.getElementById('totalTspDisplay').textContent = formatTspFromCubes(totalScaledCubes);
+      document.getElementById('activeAddIns').textContent = recipe.addIns;
+
+      const stepsEl = document.getElementById('activeSteps');
+      stepsEl.innerHTML = (recipe.steps || []).map((step) => `<li>${step}</li>`).join('');
+    }
+
+    function renderCustomMixer() {
+      const mixerGrid = document.getElementById('mixerJarsGrid');
+      mixerGrid.innerHTML = JARS.map((jar) => {
+        const count = state.customDish.cubes[jar.id] || 0;
+        const isMaster = jar.type === 'Master Base';
+        return `
+          <div class="tally-box rounded-xl p-3 flex flex-col justify-between gap-2.5">
+            <div>
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                  isMaster
+                    ? 'bg-cyan-950 text-cyan-300 border border-cyan-400/40'
+                    : 'bg-elevated text-slate-300 border border-slate-700'
+                }">
+                  ${isMaster ? 'Master 32oz' : 'Accent 16oz'}
+                </span>
+                <span class="text-[11px] text-slate-400">~${formatTbspFromCubes(count)} tbsp</span>
+              </div>
+              <div class="text-xs font-bold text-white mt-1.5 leading-snug">${jar.shortName}</div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <button
+                type="button"
+                data-mixer-dec="${jar.id}"
+                class="w-8 h-8 rounded-lg cyan-pill-idle border font-bold text-sm flex items-center justify-center cursor-pointer"
+              >
+                −
+              </button>
+              <span id="mixerCount-${jar.id}" class="text-sm font-extrabold text-cyan-300">${count}</span>
+              <button
+                type="button"
+                data-mixer-inc="${jar.id}"
+                class="w-8 h-8 rounded-lg cyan-pill-idle border font-bold text-sm flex items-center justify-center cursor-pointer"
+              >
+                +
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      mixerGrid.querySelectorAll('[data-mixer-dec]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.mixerDec;
+          const next = Math.max(0, (state.customDish.cubes[id] || 0) - 2);
+          state.customDish.cubes[id] = next;
+          renderCustomMixer();
+          if (state.isCustomActive) renderActiveTally();
+        });
+      });
+
+      mixerGrid.querySelectorAll('[data-mixer-inc]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.mixerInc;
+          const next = Math.min(120, (state.customDish.cubes[id] || 0) + 2);
+          state.customDish.cubes[id] = next;
+          renderCustomMixer();
+          if (state.isCustomActive) renderActiveTally();
+        });
+      });
+    }
+
+    function renderJarReference() {
+      const masterGrid = document.getElementById('masterJarsGrid');
+      const accentGrid = document.getElementById('accentJarsGrid');
+
+      const masters = JARS.filter((j) => j.type === 'Master Base');
+      const accents = JARS.filter((j) => j.type === 'Accent Jar');
+
+      masterGrid.innerHTML = masters
+        .map(
+          (jar) => `
+          <div class="tally-box rounded-xl p-3.5 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-bold text-cyan-300">${jar.jarSize} • ~${jar.cubesPerJar} cubes</span>
+            </div>
+            <div class="text-sm font-bold text-white">${jar.name}</div>
+            <p class="text-xs text-slate-400 leading-relaxed">${jar.role}</p>
+          </div>
+        `
+        )
+        .join('');
+
+      accentGrid.innerHTML = accents
+        .map(
+          (jar) => `
+          <div class="tally-box rounded-xl p-3 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-bold text-cyan-300">${jar.jarSize} • ~${jar.cubesPerJar} cubes</span>
+            </div>
+            <div class="text-xs sm:text-sm font-bold text-white">${jar.shortName}</div>
+            <p class="text-xs text-slate-400 leading-relaxed">${jar.role}</p>
+          </div>
+        `
+        )
+        .join('');
+    }
+
+    // Render All 15 Base & Accent Cooking Recipes
+    function renderBaseRecipes() {
+      const grid = document.getElementById('baseRecipesGrid');
+      const countEl = document.getElementById('baseRecipeCount');
+      const q = state.baseRecipeSearch.trim().toLowerCase();
+
+      const filtered = JARS.filter((jar) => {
+        const matchesType = state.baseRecipeFilter === 'All' || jar.type === state.baseRecipeFilter;
+        if (!matchesType) return false;
+        if (!q) return true;
+        const haystack = [
+          jar.name,
+          jar.shortName,
+          jar.type,
+          jar.jarSize,
+          jar.role,
+          ...(jar.ingredients || []),
+          ...(jar.steps || []),
+          jar.strainingNote || ''
+        ].join(' ').toLowerCase();
+        return haystack.includes(q);
+      });
+
+      countEl.textContent = `Showing ${filtered.length} of ${JARS.length} bases`;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="lg:col-span-2 neon-panel rounded-2xl p-8 text-center space-y-2">
+            <div class="text-2xl">🫙</div>
+            <h3 class="text-base font-bold text-white">No base recipes match that filter</h3>
+            <p class="text-xs sm:text-sm text-slate-400">Try clearing your search or switching back to "All (15)".</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = filtered
+        .map((jar) => {
+          const isMaster = jar.type === 'Master Base';
+          const badgeClasses = isMaster
+            ? 'bg-cyan-950 text-cyan-300 border-cyan-400/45'
+            : 'bg-elevated text-cyan-200 border-cyan-400/25';
+          const suggestedCubes = isMaster ? 18 : 6;
+
+          return `
+            <article class="neon-card rounded-2xl p-5 space-y-4 flex flex-col justify-between">
+              <div class="space-y-3.5">
+                <div class="flex flex-wrap items-start justify-between gap-2 border-b border-cyan-400/20 pb-3">
+                  <div class="space-y-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${badgeClasses}">
+                        ${jar.type} • ${jar.jarSize}
+                      </span>
+                      <span class="text-xs text-slate-400">⏱ ${jar.prepTime}</span>
+                    </div>
+                    <h3 class="text-lg font-bold text-white leading-snug">${jar.name}</h3>
+                  </div>
+                  <span class="text-xs font-semibold px-2.5 py-1 rounded-xl bg-obsidian text-cyan-300 border border-cyan-400/30">
+                    ${jar.targetYield}
+                  </span>
+                </div>
+
+                <p class="text-xs text-slate-400 leading-relaxed">${jar.role}</p>
+
+                <div class="tally-box rounded-xl p-3.5 space-y-2">
+                  <h4 class="text-xs font-bold uppercase tracking-wider text-cyan-300">Proportions & Ingredients</h4>
+                  <ul class="space-y-1 text-xs sm:text-sm text-slate-200 list-disc list-inside">
+                    ${(jar.ingredients || []).map((ing) => `<li>${ing}</li>`).join('')}
+                  </ul>
+                </div>
+
+                <div class="space-y-1.5">
+                  <h4 class="text-xs font-bold uppercase tracking-wider text-cyan-300">How to Make It</h4>
+                  <ol class="space-y-1.5 text-xs sm:text-sm text-slate-300 list-decimal list-inside leading-relaxed">
+                    ${(jar.steps || []).map((st) => `<li>${st}</li>`).join('')}
+                  </ol>
+                </div>
+              </div>
+
+              <div class="space-y-3 pt-2">
+                <div class="rounded-xl bg-cyan-950/35 border border-cyan-400/30 p-3 text-xs text-cyan-100 leading-relaxed">
+                  <strong class="text-cyan-300">Straining / Blending Note:</strong> ${jar.strainingNote}
+                </div>
+                <button
+                  type="button"
+                  data-test-jar="${jar.id}"
+                  data-test-cubes="${suggestedCubes}"
+                  class="test-jar-btn w-full py-2 px-3 rounded-xl text-xs font-semibold cyan-pill-idle border transition cursor-pointer"
+                >
+                  + Add ${suggestedCubes} Cubes to Custom Mixer & Open Tally
+                </button>
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+
+      grid.querySelectorAll('.test-jar-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const jarId = btn.dataset.testJar;
+          const addCount = Number(btn.dataset.testCubes) || 6;
+          const jar = getJarById(jarId);
+          state.customDish.cubes[jarId] = (state.customDish.cubes[jarId] || 0) + addCount;
+          state.isCustomActive = true;
+          state.showMixer = true;
+          document.getElementById('customMixerSection').classList.remove('hidden');
+          document.getElementById('mixerBtnLabel').textContent = 'Hide Cube Mixer';
+          renderCustomMixer();
+          renderMealsGrid();
+          renderActiveTally();
+          setActiveView('meal-picker');
+          showStatus(`Added ${addCount}× ${jar ? jar.shortName : jarId} to Custom Mixer & loaded into Tally.`);
+        });
+      });
+    }
+
+    // Shopping List Helpers & Renderer
+    function getAllShoppingItems() {
+      const list = [];
+      SHOPPING_CATEGORIES.forEach((cat) => {
+        cat.items.forEach((item) => {
+          list.push({ ...item, categoryId: cat.id, categoryTitle: cat.title });
+        });
+      });
+      return list;
+    }
+
+    function updateShoppingProgressUI() {
+      const allItems = getAllShoppingItems();
+      const total = allItems.length;
+      const checkedCount = allItems.filter((it) => Boolean(state.checkedShoppingIds[it.id])).length;
+      const pct = total > 0 ? Math.round((checkedCount / total) * 100) : 0;
+
+      const navBadge = document.getElementById('navShoppingBadge');
+      if (navBadge) {
+        navBadge.textContent = `${checkedCount}/${total}`;
+      }
+
+      const progressText = document.getElementById('shoppingProgressText');
+      const progressBar = document.getElementById('shoppingProgressBar');
+      if (progressText) {
+        progressText.textContent = `${checkedCount} of ${total} items checked (${pct}%)`;
+      }
+      if (progressBar) {
+        progressBar.style.width = `${pct}%`;
+      }
+    }
+
+    function renderShoppingCategoryFilterBar() {
+      const bar = document.getElementById('shoppingCategoryFilterBar');
+      const categories = [{ id: 'All', title: 'All Categories', icon: '📋' }, ...SHOPPING_CATEGORIES];
+
+      bar.innerHTML = categories
+        .map((cat) => {
+          const active = state.shoppingCategoryFilter === cat.id;
+          return `
+            <button
+              type="button"
+              data-shop-cat="${cat.id}"
+              class="shop-cat-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold border transition cursor-pointer ${
+                active ? 'cyan-pill-active' : 'cyan-pill-idle'
+              }"
+            >
+              ${cat.icon} ${cat.title}
+            </button>
+          `;
+        })
+        .join('');
+
+      bar.querySelectorAll('.shop-cat-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.shoppingCategoryFilter = btn.dataset.shopCat;
+          renderShoppingList();
+        });
+      });
+    }
+
+    function renderShoppingList() {
+      renderShoppingCategoryFilterBar();
+      updateShoppingProgressUI();
+
+      const hideBtn = document.getElementById('btnToggleHideChecked');
+      if (hideBtn) {
+        hideBtn.textContent = `Hide Checked: ${state.hideCheckedItems ? 'On' : 'Off'}`;
+      }
+
+      const container = document.getElementById('shoppingCategoriesContainer');
+      const visibleCategories = SHOPPING_CATEGORIES.filter(
+        (cat) => state.shoppingCategoryFilter === 'All' || cat.id === state.shoppingCategoryFilter
+      );
+
+      container.innerHTML = visibleCategories
+        .map((cat) => {
+          const catCheckedCount = cat.items.filter((it) => Boolean(state.checkedShoppingIds[it.id])).length;
+          const itemsToRender = state.hideCheckedItems
+            ? cat.items.filter((it) => !state.checkedShoppingIds[it.id])
+            : cat.items;
+
+          return `
+            <div class="neon-panel rounded-2xl p-4 sm:p-5 space-y-3">
+              <div class="flex items-center justify-between gap-2 border-b border-cyan-400/20 pb-2.5">
+                <h3 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                  <span>${cat.icon}</span>
+                  <span>${cat.title}</span>
+                </h3>
+                <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-obsidian text-cyan-300 border border-cyan-400/30">
+                  ${catCheckedCount}/${cat.items.length} done
+                </span>
+              </div>
+
+              ${
+                itemsToRender.length === 0
+                  ? `<p class="text-xs text-slate-400 py-2">All items in this category are checked off.</p>`
+                  : `<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                      ${itemsToRender
+                        .map((item) => {
+                          const checked = Boolean(state.checkedShoppingIds[item.id]);
+                          return `
+                            <label
+                              data-shop-item="${item.id}"
+                              class="shop-item-row flex items-start gap-3 p-3 rounded-xl border transition cursor-pointer select-none ${
+                                checked
+                                  ? 'bg-obsidian/55 border-cyan-400/15 opacity-70'
+                                  : 'tally-box hover:border-cyan-400/65'
+                              }"
+                            >
+                              <input
+                                type="checkbox"
+                                data-shop-checkbox="${item.id}"
+                                ${checked ? 'checked' : ''}
+                                class="mt-0.5 w-5 h-5 rounded accent-cyan-400 cursor-pointer shrink-0"
+                              />
+                              <div class="min-w-0 flex-1">
+                                <div class="text-sm font-semibold leading-snug ${
+                                  checked ? 'line-through text-slate-400' : 'text-white'
+                                }">
+                                  ${item.label}
+                                </div>
+                                <div class="text-xs text-slate-400 mt-0.5">${item.note}</div>
+                              </div>
+                            </label>
+                          `;
+                        })
+                        .join('')}
+                    </div>`
+              }
+            </div>
+          `;
+        })
+        .join('');
+
+      container.querySelectorAll('[data-shop-checkbox]').forEach((checkbox) => {
+        checkbox.addEventListener('change', (e) => {
+          const id = e.target.dataset.shopCheckbox;
+          if (e.target.checked) {
+            state.checkedShoppingIds[id] = true;
+          } else {
+            delete state.checkedShoppingIds[id];
+          }
+          saveCheckedMap(state.checkedShoppingIds);
+          renderShoppingList();
+        });
+      });
+    }
+
+    // Bind Controls & Events
+    function bindEvents() {
+      document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          setActiveView(btn.dataset.view);
+        });
+      });
+
+      document.getElementById('btnJumpToBaseRecipes').addEventListener('click', () => {
+        setActiveView('base-recipes');
+      });
+
+      document.querySelectorAll('.jar-filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.baseRecipeFilter = btn.dataset.jarFilter;
+          document.querySelectorAll('.jar-filter-btn').forEach((b) => {
+            const active = b.dataset.jarFilter === state.baseRecipeFilter;
+            b.classList.toggle('cyan-pill-active', active);
+            b.classList.toggle('cyan-pill-idle', !active);
+          });
+          renderBaseRecipes();
+        });
+      });
+
+      document.getElementById('baseRecipeSearch').addEventListener('input', (e) => {
+        state.baseRecipeSearch = e.target.value;
+        renderBaseRecipes();
+      });
+
+      document.getElementById('btnToggleHideChecked').addEventListener('click', () => {
+        state.hideCheckedItems = !state.hideCheckedItems;
+        renderShoppingList();
+      });
+
+      document.getElementById('btnResetShoppingChecks').addEventListener('click', () => {
+        state.checkedShoppingIds = {};
+        saveCheckedMap(state.checkedShoppingIds);
+        renderShoppingList();
+        showStatus('Reset all grocery shopping checkboxes.');
+      });
+
+      document.getElementById('searchInput').addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        renderMealsGrid();
+        renderActiveTally();
+      });
+
+      const resetFilters = () => {
+        state.selectedProtein = 'All';
+        state.selectedStyle = 'All';
+        state.searchQuery = '';
+        state.isCustomActive = false;
+        document.getElementById('searchInput').value = '';
+        renderFilterBars();
+        renderMealsGrid();
+        renderActiveTally();
+      };
+
+      document.getElementById('btnResetFilters').addEventListener('click', resetFilters);
+      document.getElementById('btnEmptyReset').addEventListener('click', resetFilters);
+
+      document.getElementById('btnRandomize').addEventListener('click', () => {
+        setActiveView('meal-picker');
+        const pool = getFilteredMeals();
+        const candidates = pool.length > 0 ? pool : MEALS;
+        const randomMeal = candidates[Math.floor(Math.random() * candidates.length)];
+        state.isCustomActive = false;
+        state.activeMealId = randomMeal.id;
+        renderMealsGrid();
+        renderActiveTally();
+        showStatus(`Rolled "${randomMeal.title}" (${randomMeal.protein} • ${randomMeal.style}).`);
+      });
+
+      document.getElementById('btnToggleMixer').addEventListener('click', () => {
+        setActiveView('meal-picker');
+        state.showMixer = !state.showMixer;
+        document.getElementById('customMixerSection').classList.toggle('hidden', !state.showMixer);
+        document.getElementById('mixerBtnLabel').textContent = state.showMixer ? 'Hide Cube Mixer' : 'Custom Cube Mixer';
+      });
+
+      document.getElementById('btnClearMixer').addEventListener('click', () => {
+        state.customDish.cubes = {};
+        renderCustomMixer();
+        if (state.isCustomActive) renderActiveTally();
+        showStatus('Cleared custom cube mixer counts.');
+      });
+
+      document.getElementById('btnApplyMixerToTally').addEventListener('click', () => {
+        state.isCustomActive = true;
+        renderMealsGrid();
+        renderActiveTally();
+        showStatus('Loaded your custom cube mix into the Active Recipe & Live Cube Tally.');
+      });
+
+      document.getElementById('customDishTitle').addEventListener('input', () => {
+        if (state.isCustomActive) renderActiveTally();
+      });
+
+      document.getElementById('customDishAddIns').addEventListener('input', () => {
+        if (state.isCustomActive) renderActiveTally();
+      });
+
+      document.getElementById('btnToggleJars').addEventListener('click', () => {
+        setActiveView('meal-picker');
+        state.showJars = !state.showJars;
+        document.getElementById('jarReferenceSection').classList.toggle('hidden', !state.showJars);
+      });
+
+      document.getElementById('btnCloseJars').addEventListener('click', () => {
+        state.showJars = false;
+        document.getElementById('jarReferenceSection').classList.add('hidden');
+      });
+
+      document.getElementById('btnIncScale').addEventListener('click', () => {
+        state.scale = Math.min(4.0, Number((state.scale + 0.5).toFixed(1)));
+        renderActiveTally();
+      });
+
+      document.getElementById('btnDecScale').addEventListener('click', () => {
+        state.scale = Math.max(0.5, Number((state.scale - 0.5).toFixed(1)));
+        renderActiveTally();
+      });
+
+      document.getElementById('btnDismissStatus').addEventListener('click', hideStatus);
+
+      document.getElementById('btnCopyRecipe').addEventListener('click', () => {
+        const recipe = getActiveRecipe();
+        const lines = [
+          `${recipe.title} (${recipe.protein} | ${recipe.style}) — Scale: ${state.scale.toFixed(1)}x`,
+          'Cubes:'
+        ];
+        Object.entries(recipe.cubes || {}).forEach(([jarId, count]) => {
+          const scaled = Math.round(count * state.scale);
+          if (scaled > 0) {
+            const jar = getJarById(jarId);
+            lines.push(`- ${jar ? jar.name : jarId}: ${scaled} cubes (~${formatTbspFromCubes(scaled)} tbsp / ~${formatTspFromCubes(scaled)} tsp)`);
+          }
+        });
+        lines.push(`Add-ins: ${recipe.addIns}`);
+        lines.push('Steps:', ...(recipe.steps || []).map((s, idx) => `${idx + 1}. ${s}`));
+
+        const summaryText = lines.join('\n');
+        const tempTextarea = document.createElement('textarea');
+        tempTextarea.value = summaryText;
+        tempTextarea.setAttribute('readonly', '');
+        tempTextarea.style.position = 'absolute';
+        tempTextarea.style.left = '-9999px';
+        document.body.appendChild(tempTextarea);
+        tempTextarea.select();
+        try {
+          document.execCommand('copy');
+          showStatus(`Copied "${recipe.title}" recipe to clipboard.`);
+        } catch (err) {
+          showStatus('Unable to copy automatically in this browser context.');
+        } finally {
+          document.body.removeChild(tempTextarea);
+        }
+      });
+    }
+
+    // Initialize App
+    (function init() {
+      renderJarReference();
+      renderFilterBars();
+      renderMealsGrid();
+      renderCustomMixer();
+      renderActiveTally();
+      renderBaseRecipes();
+      renderShoppingList();
+      bindEvents();
+    })();
+  </script>
+</body>
+</html>
